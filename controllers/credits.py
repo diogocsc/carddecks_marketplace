@@ -90,7 +90,8 @@ class MarketplaceCreditsController(http.Controller):
     def sell_deck_credits(self, deck_id, **post):
         user = request.env.user
         deck = request.env["carddecks.deck"].sudo().browse(deck_id)
-        if not deck.exists() or deck.creator_user_id.id != user.id:
+        if not deck.exists() or (deck.creator_user_id.id != user.id
+                and not user.has_group("base.group_system")):
             return request.redirect("/my/decks")
         is_en = self._is_en()
 
@@ -107,7 +108,7 @@ class MarketplaceCreditsController(http.Controller):
 
         plan = request.env["user.subscription"].sudo() \
             .get_effective_plan_type(user.id)
-        if plan != "premium":
+        if plan != "premium" and not user.has_group("base.group_system"):
             return back("Only premium users can sell decks." if is_en
                         else "Só utilizadores premium podem vender baralhos.",
                         is_error=True)

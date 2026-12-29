@@ -57,11 +57,11 @@
              the Preview/Play row. Two specs: featured card, then grid. -->
         <template id="deck_list_credits_cta" inherit_id="subscription_plans.deck_list_page" priority="30">
             <xpath expr="//div[@class='d-flex gap-2']" position="before">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <t t-call="carddecks_marketplace.credits_buy_cta"/>
             </xpath>
             <xpath expr="(//div[@class='d-flex gap-2'])[position()&gt;1]" position="before">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <t t-call="carddecks_marketplace.credits_buy_cta"/>
             </xpath>
         </template>
@@ -69,13 +69,13 @@
         <!-- Deck detail: CTA above footer + at the end of the preview -->
         <template id="deck_detail_credits_cta" inherit_id="subscription_plans.deck_detail_page" priority="30">
             <xpath expr="//div[@class='card-footer']" position="before">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <div class="px-3 pt-3">
                     <t t-call="carddecks_marketplace.credits_buy_cta"/>
                 </div>
             </xpath>
             <xpath expr="//div[@class='preview-cards']" position="after">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <t t-if="deck.marketplace_credits_available and not deck.marketplace_user_owns(user) and deck.creator_user_id.id != user.id">
                     <div class="alert alert-light border mt-3 text-center">
                         <p class="mb-2">
@@ -176,7 +176,7 @@
         <template id="deck_edit_sell_credits" inherit_id="carddecks_game_premium.deck_edit_page" priority="30">
             <xpath expr="//form[contains(@class,'deck-editor-form')]" position="after">
                 <t t-if="mode == 'edit' and deck">
-                    <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                    <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                     <div class="deck-editor-surface mt-4">
                         <h2 class="h5">
                             <i class="fa fa-store me-1"></i>
@@ -254,7 +254,7 @@
         <!-- Purchased section inside My Decks -->
         <template id="my_decks_purchased" inherit_id="carddecks_game_premium.my_decks_page" priority="30">
             <xpath expr="//div[hasclass('row')]" position="after">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <t t-set="purchased" t-value="request.env['carddecks_marketplace.entitlement'].sudo().search([('user_id','=',user.id),('active','=',True)])"/>
                 <t t-if="purchased">
                     <h2 class="h4 mt-5 mb-3">
@@ -340,7 +340,7 @@
         <!-- Dropdown entry -->
         <template id="user_dropdown_purchased" inherit_id="portal.user_dropdown" priority="31">
             <xpath expr="//div[@class='dropdown-divider']" position="before">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <a href="/my/purchased" role="menuitem" class="dropdown-item ps-3">
                     <i class="fa fa-fw fa-shopping-bag me-1 small text-muted"/>
                     <t t-if="is_en">Purchased decks</t>
@@ -388,7 +388,7 @@
              listing_status alone only controls listing. -->
         <template id="deck_edit_sale_note" inherit_id="carddecks_game_premium.deck_edit_page" priority="30">
             <xpath expr="//div[hasclass('form-text') and contains(.,'does not enforce payment')]" position="replace">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <div class="form-text">
                     <t t-if="is_en">Listing status only controls visibility. To sell,
                         use "Sell this deck for credits" below: buyers must pay
@@ -403,7 +403,7 @@
         <!-- Premium exchange box on the AI credits page -->
         <template id="credits_page_exchange" inherit_id="carddecks_ai.credits_page" priority="30">
             <xpath expr="//div[hasclass('row') and hasclass('g-3')]" position="after">
-                <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <div class="card p-3 mt-4" style="height:auto;min-height:0">
                     <h2 class="h5">
                         <i class="fa fa-crown me-1"></i>

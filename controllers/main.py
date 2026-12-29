@@ -141,7 +141,8 @@ class CardDecksMarketplaceController(http.Controller):
 
         commission_percent = self._commission_percent(deck)
         amount_total = float(deck.marketplace_price)
-        currency = (deck.marketplace_currency_id or request.env.company.currency_id).name.lower()
+        currency = "eur"  # all payments in euros
+        eur = request.env.ref("base.EUR")
 
         amount_cents = int(round(amount_total * 100))
         fee_cents = int(round(amount_cents * (commission_percent / 100.0)))
@@ -156,7 +157,7 @@ class CardDecksMarketplaceController(http.Controller):
                 "deck_id": deck.id,
                 "buyer_user_id": user.id,
                 "seller_user_id": seller_user.id,
-                "currency_id": deck.marketplace_currency_id.id,
+                "currency_id": eur.id,
                 "amount_total": amount_total,
                 "amount_commission": float(fee_cents / 100.0),
                 "amount_seller": float(seller_cents / 100.0),

@@ -11,7 +11,7 @@ class CardDeckDeckMarketplace(models.Model):
     marketplace_currency_id = fields.Many2one(
         "res.currency",
         string="Marketplace Currency",
-        default=lambda self: self.env.company.currency_id,
+        default=lambda self: self.env.ref("base.EUR"),
     )
     marketplace_commission_percent = fields.Float(
         string="Commission (%)",

@@ -8,7 +8,7 @@
                     <div class="mb-2">
                         <a t-attf-href="/deck/#{deck.id}/buy" class="btn btn-primary btn-lg w-100">
                             Buy this deck for
-                            <span t-esc="deck.marketplace_price"/> <span t-esc="deck.marketplace_currency_id.name"/>
+                            <span t-esc="deck.marketplace_price"/> EUR
                         </a>
                     </div>
                 </t>
@@ -39,7 +39,7 @@
 
                                         <div class="alert alert-info">
                                             Price:
-                                            <strong><span t-esc="deck.marketplace_price"/> <span t-esc="deck.marketplace_currency_id.name"/></strong>
+                                            <strong><span t-esc="deck.marketplace_price"/> EUR</strong>
                                         </div>
 
                                         <t t-if="not seller or seller.onboarding_state != 'complete'">
@@ -60,7 +60,7 @@
                                                     <div id="card-element" class="stripe-element"></div>
                                                 </div>
                                                 <button type="submit" class="btn btn-success btn-lg w-100" id="pay-btn">
-                                                    Pay <span t-esc="deck.marketplace_price"/> <span t-esc="deck.marketplace_currency_id.name"/>
+                                                    Pay <span t-esc="deck.marketplace_price"/> EUR
                                                 </button>
                                             </form>
 

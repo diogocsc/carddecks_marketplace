@@ -12,6 +12,16 @@ from odoo.exceptions import AccessError
 _logger = logging.getLogger(__name__)
 
 
+def _public_base_url():
+    """Force https for non-local hosts (TLS ends at nginx; host_url is http)."""
+    host = request.httprequest.host or ""
+    hostname = host.split(":")[0].lower()
+    proto = request.httprequest.scheme or "http"
+    if hostname not in ("localhost", "127.0.0.1", "::1"):
+        proto = "https"
+    return "%s://%s" % (proto, host)
+
+
 class CardDecksMarketplaceController(http.Controller):
     def _stripe_config(self):
         # Reuse subscription_plans Stripe configuration
@@ -54,8 +64,8 @@ class CardDecksMarketplaceController(http.Controller):
                 }
             )
 
-        refresh_url = request.httprequest.host_url.rstrip("/") + "/seller/onboard"
-        return_url = request.httprequest.host_url.rstrip("/") + "/seller/onboard/return"
+        refresh_url = _public_base_url() + "/seller/onboard"
+        return_url = _public_base_url() + "/seller/onboard/return"
         link = stripe.AccountLink.create(
             account=seller.stripe_account_id,
             refresh_url=refresh_url,
@@ -155,10 +165,16 @@ class CardDecksMarketplaceController(http.Controller):
             }
         )
 
-        intent = stripe.PaymentIntent.create(
+        intent_kwargs = dict(
             amount=amount_cents,
             currency=currency,
             automatic_payment_methods={"enabled": True},
+            # Async methods settle later; entitlement is granted on
+            # payment_intent.succeeded webhook, but buyer UX would hang.
+            # MB Way/PayPal/wallets confirm immediately.
+            excluded_payment_method_types=[
+                "multibanco", "sepa_debit", "customer_balance",
+            ],
             metadata={
                 "odoo_db": request.env.cr.dbname,
                 "purchase_id": purchase.id,
@@ -169,6 +185,13 @@ class CardDecksMarketplaceController(http.Controller):
             application_fee_amount=fee_cents,
             transfer_data={"destination": seller.stripe_account_id},
         )
+        try:
+            intent = stripe.PaymentIntent.create(**intent_kwargs)
+        except stripe.error.InvalidRequestError as exc:
+            if "excluded_payment_method_types" not in str(exc):
+                raise
+            intent_kwargs.pop("excluded_payment_method_types")
+            intent = stripe.PaymentIntent.create(**intent_kwargs)
 
         purchase.write({"stripe_payment_intent_id": intent["id"]})
 

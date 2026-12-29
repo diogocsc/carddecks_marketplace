@@ -1,6 +1,10 @@
 /** @odoo-module **/
 
-// Minimal Stripe Elements checkout for deck purchases.
+// Stripe Payment Element checkout for deck purchases (euros).
+// Payment Element shows every method enabled in the Stripe dashboard
+// (card, MB Way, PayPal, wallets...); async methods are excluded
+// server-side. Redirect methods return to this page with
+// ?payment_intent=...&redirect_status=... which we confirm below.
 
 async function jsonRpc(route, params) {
   const resp = await fetch(route, {
@@ -20,59 +24,84 @@ document.addEventListener("DOMContentLoaded", async () => {
   const deckId = form.getAttribute("data-deck-id");
   const statusEl = document.getElementById("payment-status");
   const payBtn = document.getElementById("pay-btn");
-
-  const publishableKeyInput = document.getElementById("stripe-publishable-key");
-  // Fallback: reuse same hidden input pattern as subscription_plans if present globally
   const publishableKey =
-    publishableKeyInput?.value || window.ODOO_STRIPE_PUBLISHABLE_KEY || null;
+    document.getElementById("stripe-publishable-key")?.value ||
+    window.ODOO_STRIPE_PUBLISHABLE_KEY ||
+    null;
 
-  // If no publishable key is exposed, we can't proceed
-  if (!publishableKey) {
+  const showError = (msg) => {
     statusEl.style.display = "block";
     statusEl.className = "alert alert-danger";
-    statusEl.textContent = "Stripe is not configured.";
+    statusEl.textContent = msg;
+  };
+
+  if (!publishableKey) {
+    showError("Stripe is not configured.");
     payBtn.disabled = true;
     return;
   }
-
   const stripe = Stripe(publishableKey);
-  const elements = stripe.elements();
-  const card = elements.create("card");
-  card.mount("#card-element");
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    payBtn.disabled = true;
-
+  // Return from a redirect method (PayPal, MB Way, 3DS...).
+  const params = new URLSearchParams(window.location.search);
+  const returnedIntent = params.get("payment_intent");
+  if (returnedIntent) {
     try {
-      const { success, client_secret, error } = await jsonRpc("/marketplace/payment_intent/create", {
-        deck_id: deckId,
+      const confirm = await jsonRpc("/marketplace/payment_intent/confirm", {
+        payment_intent_id: returnedIntent,
       });
-      if (!success) throw new Error(error || "Failed to create payment intent");
-
-      const cardholderName = document.getElementById("cardholder-name")?.value || "";
-      const result = await stripe.confirmCardPayment(client_secret, {
-        payment_method: {
-          card,
-          billing_details: { name: cardholderName },
-        },
-      });
-
-      if (result.error) throw new Error(result.error.message);
-
-      const intentId = result.paymentIntent?.id;
-      const confirm = await jsonRpc("/marketplace/payment_intent/confirm", { payment_intent_id: intentId });
       if (confirm.success && confirm.redirect_url) {
         window.location.href = confirm.redirect_url;
         return;
       }
-      throw new Error(confirm.error || "Payment confirmation failed");
+      showError(confirm.error || "Payment not completed yet.");
     } catch (err) {
-      statusEl.style.display = "block";
-      statusEl.className = "alert alert-danger";
-      statusEl.textContent = err.message || String(err);
+      showError(err.message || String(err));
+    }
+  }
+
+  // Payment Element needs the client secret up front.
+  let clientSecret;
+  try {
+    const created = await jsonRpc("/marketplace/payment_intent/create", {
+      deck_id: deckId,
+    });
+    if (!created.success) throw new Error(created.error || "Failed to create payment intent");
+    clientSecret = created.client_secret;
+  } catch (err) {
+    showError(err.message || String(err));
+    payBtn.disabled = true;
+    return;
+  }
+
+  const elements = stripe.elements({ clientSecret });
+  elements.create("payment").mount("#card-element");
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    payBtn.disabled = true;
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: window.location.origin + "/deck/" + deckId + "/buy",
+        },
+        redirect: "if_required",
+      });
+      if (error) throw new Error(error.message);
+      if (paymentIntent) {
+        const confirm = await jsonRpc("/marketplace/payment_intent/confirm", {
+          payment_intent_id: paymentIntent.id,
+        });
+        if (confirm.success && confirm.redirect_url) {
+          window.location.href = confirm.redirect_url;
+          return;
+        }
+        throw new Error(confirm.error || "Payment confirmation failed");
+      }
+    } catch (err) {
+      showError(err.message || String(err));
       payBtn.disabled = false;
     }
   });
 });
-

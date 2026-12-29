@@ -71,11 +71,17 @@ class CardDeckDeckMarketplace(models.Model):
             )
 
     def _compute_marketplace_sales_count(self):
-        Purchase = self.env["carddecks_marketplace.purchase"].sudo()
-        for deck in self:
-            deck.marketplace_sales_count = Purchase.search_count([
-                ("deck_id", "=", deck.id), ("state", "=", "succeeded"),
-            ])
+        # Defensive: this compute runs on the public deck listing;
+        # a failure here must not turn /decks into a 500.
+        try:
+            Purchase = self.env["carddecks_marketplace.purchase"].sudo()
+            for deck in self:
+                deck.marketplace_sales_count = Purchase.search_count([
+                    ("deck_id", "=", deck.id), ("state", "=", "succeeded"),
+                ])
+        except Exception:
+            for deck in self:
+                deck.marketplace_sales_count = 0
 
     def marketplace_credits_price(self):
         self.ensure_one()
@@ -86,8 +92,11 @@ class CardDeckDeckMarketplace(models.Model):
         self.ensure_one()
         if not self.creator_user_id:
             return False
-        plan = self.env["user.subscription"].sudo().get_effective_plan_type(
-            self.creator_user_id.id)
+        try:
+            plan = self.env["user.subscription"].sudo(
+            ).get_effective_plan_type(self.creator_user_id.id)
+        except Exception:
+            return False
         return plan == "premium"
 
     def marketplace_credits_sellable(self):
@@ -108,11 +117,14 @@ class CardDeckDeckMarketplace(models.Model):
         self.ensure_one()
         if not user or user._is_public():
             return False
-        return bool(
-            self.env["carddecks_marketplace.entitlement"]
-            .sudo()
-            .search_count([("deck_id", "=", self.id), ("user_id", "=", user.id), ("active", "=", True)])
-        )
+        try:
+            return bool(
+                self.env["carddecks_marketplace.entitlement"]
+                .sudo()
+                .search_count([("deck_id", "=", self.id), ("user_id", "=", user.id), ("active", "=", True)])
+            )
+        except Exception:
+            return False
 
     def can_user_access(self, user=None):
         """

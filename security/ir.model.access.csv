@@ -6,3 +6,6 @@ access_marketplace_purchase_portal,marketplace purchase portal,model_carddecks_m
 access_marketplace_entitlement_user,marketplace entitlement user,model_carddecks_marketplace_entitlement,base.group_user,1,0,0,0
 access_marketplace_entitlement_portal,marketplace entitlement portal,model_carddecks_marketplace_entitlement,base.group_portal,1,0,0,0
 
+access_marketplace_purchase_admin,marketplace purchase admin,model_carddecks_marketplace_purchase,base.group_system,1,1,1,1
+access_marketplace_entitlement_admin,marketplace entitlement admin,model_carddecks_marketplace_entitlement,base.group_system,1,1,1,1
+access_marketplace_seller_admin,marketplace seller admin,model_carddecks_marketplace_seller,base.group_system,1,1,1,1

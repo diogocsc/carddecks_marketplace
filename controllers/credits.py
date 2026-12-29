@@ -1,0 +1,170 @@
+# -*- coding: utf-8 -*-
+"""Phase 1 marketplace: decks for credits + premium exchange."""
+
+import logging
+from urllib.parse import quote
+
+from odoo import http
+from odoo.http import request
+from odoo.exceptions import UserError
+
+_logger = logging.getLogger(__name__)
+
+PRICE_TIERS = ("50", "100", "200", "300", "500")
+
+
+class MarketplaceCreditsController(http.Controller):
+
+    def _is_en(self):
+        return (request.env.context.get("lang") or "").startswith("en")
+
+    def _balance(self, user):
+        account = request.env["carddecks.ai.credit.account"].sudo() \
+            .get_or_create(user)
+        return account.balance
+
+    # ------------------------------------------------------------------
+    # Buy with credits: confirmation page + confirm
+    # ------------------------------------------------------------------
+    @http.route("/deck/<int:deck_id>/buy-credits", type="http",
+                auth="public", website=True)
+    def buy_credits_page(self, deck_id, **kwargs):
+        deck = request.env["carddecks.deck"].sudo().browse(deck_id)
+        if not deck.exists() or not deck.marketplace_credits_available:
+            return request.redirect("/deck/%d" % deck_id)
+        user = request.env.user
+        if user._is_public():
+            return request.redirect(
+                "/web/login?redirect=/deck/%d/buy-credits" % deck_id)
+        if deck.creator_user_id.id == user.id or \
+                deck.marketplace_user_owns(user):
+            return request.redirect("/deck/%d/play" % deck_id)
+        return self._render_buy_page(deck)
+
+    def _render_buy_page(self, deck, error=""):
+        user = request.env.user
+        price = deck.marketplace_credits_price()
+        balance = self._balance(user)
+        return request.render("carddecks_marketplace.buy_credits_page", {
+            "deck": deck,
+            "user": user,
+            "price": price,
+            "balance": balance,
+            "balance_after": balance - price,
+            "missing": max(price - balance, 0),
+            "sellable": deck.marketplace_credits_sellable(),
+            "error": error,
+            "is_en": self._is_en(),
+        })
+
+    @http.route("/deck/<int:deck_id>/buy-credits/confirm", type="http",
+                auth="user", website=True, methods=["POST"], csrf=True)
+    def buy_credits_confirm(self, deck_id, **kwargs):
+        deck = request.env["carddecks.deck"].sudo().browse(deck_id)
+        if not deck.exists():
+            return request.not_found()
+        try:
+            request.env["carddecks_marketplace.purchase"] \
+                .buy_with_credits(deck, request.env.user)
+        except UserError as e:
+            return self._render_buy_page(deck, error=str(e))
+        return request.redirect("/deck/%d/play?bought=1" % deck_id)
+
+    # ------------------------------------------------------------------
+    # Sell: put deck on sale for credits (premium creators only)
+    # ------------------------------------------------------------------
+    @http.route("/marketplace/deck/<int:deck_id>/sell", type="http",
+                auth="user", website=True, methods=["POST"], csrf=True)
+    def sell_deck_credits(self, deck_id, **post):
+        user = request.env.user
+        deck = request.env["carddecks.deck"].sudo().browse(deck_id)
+        if not deck.exists() or deck.creator_user_id.id != user.id:
+            return request.redirect("/my/decks")
+        is_en = self._is_en()
+
+        def back(msg, is_error=False):
+            param = "marketplace_error" if is_error else "marketplace_msg"
+            return request.redirect("/my/deck/%d/edit?%s=%s"
+                                    % (deck_id, param, quote(msg)))
+
+        for_sale = bool(post.get("for_sale_credits"))
+        if not for_sale:
+            deck.write({"marketplace_for_sale_credits": False})
+            return back("Deck removed from sale." if is_en
+                        else "Baralho retirado da venda.")
+
+        plan = request.env["user.subscription"].sudo() \
+            .get_effective_plan_type(user.id)
+        if plan != "premium":
+            return back("Only premium users can sell decks." if is_en
+                        else "Só utilizadores premium podem vender baralhos.",
+                        is_error=True)
+        if not deck.is_public or deck.approval_status != "approved":
+            return back("The deck must be public and approved to be sold."
+                        if is_en else
+                        "O baralho tem de estar público e aprovado "
+                        "para ser vendido.", is_error=True)
+        price = post.get("price_credits") or ""
+        if price not in PRICE_TIERS:
+            return back("Choose a price tier." if is_en
+                        else "Escolhe um escalão de preço.", is_error=True)
+        deck.write({
+            "marketplace_for_sale_credits": True,
+            "marketplace_price_credits": price,
+            "marketplace_active": True,
+        })
+        return back("Deck on sale for %s credits." % price if is_en
+                    else "Baralho à venda por %s créditos." % price)
+
+    # ------------------------------------------------------------------
+    # Purchased decks
+    # ------------------------------------------------------------------
+    @http.route("/my/purchased", type="http", auth="user", website=True)
+    def my_purchased(self, **kwargs):
+        user = request.env.user
+        entitlements = request.env["carddecks_marketplace.entitlement"] \
+            .sudo().search([("user_id", "=", user.id),
+                            ("active", "=", True)])
+        return request.render("carddecks_marketplace.purchased_page", {
+            "entitlements": entitlements,
+            "user": user,
+            "is_en": self._is_en(),
+        })
+
+    # ------------------------------------------------------------------
+    # Exchange credits for premium months
+    # ------------------------------------------------------------------
+    @http.route("/marketplace/premium/exchange", type="http",
+                auth="user", website=True, methods=["GET", "POST"],
+                csrf=True)
+    def premium_exchange(self, **post):
+        user = request.env.user
+        is_en = self._is_en()
+        message = ""
+        error = ""
+        if request.httprequest.method == "POST":
+            try:
+                end_date = request.env["carddecks_marketplace.purchase"] \
+                    .exchange_credits_for_premium(
+                        user, post.get("months") or 1)
+                message = ("Premium active until %s."
+                           % end_date.strftime("%d/%m/%Y")) if is_en else \
+                          ("Premium ativo até %s."
+                           % end_date.strftime("%d/%m/%Y"))
+            except UserError as e:
+                error = str(e)
+        subscription = request.env["user.subscription"].sudo().search([
+            ("user_id", "=", user.id),
+            ("state", "=", "active"),
+            ("plan_id.plan_type", "=", "premium"),
+        ], limit=1)
+        return request.render(
+            "carddecks_marketplace.premium_exchange_page", {
+                "user": user,
+                "balance": self._balance(user),
+                "premium_end": subscription.end_date if subscription
+                               else False,
+                "message": message,
+                "error": error,
+                "is_en": is_en,
+            })

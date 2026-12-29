@@ -25,6 +25,28 @@ class CardDeckDeckMarketplace(models.Model):
         store=True,
     )
 
+    # --- Phase 1: sale for credits (alongside the euro/Stripe path) ---
+    marketplace_for_sale_credits = fields.Boolean(
+        string="For Sale (Credits)", default=False,
+        help="Sell this deck for AI credits. Only premium creators can sell.",
+    )
+    marketplace_price_credits = fields.Selection(
+        [("50", "50"), ("100", "100"), ("200", "200"),
+         ("300", "300"), ("500", "500")],
+        string="Price (Credits)",
+    )
+    marketplace_credits_available = fields.Boolean(
+        string="Available for Credits",
+        compute="_compute_marketplace_credits_available",
+        store=True,
+        help="Deck is listed for credits (public + approved + price set). "
+             "Actual selling also requires the creator to be premium; "
+             "see marketplace_credits_sellable().",
+    )
+    marketplace_sales_count = fields.Integer(
+        string="Marketplace Sales", compute="_compute_marketplace_sales_count",
+    )
+
     @api.depends("marketplace_for_sale", "marketplace_active", "is_public", "approval_status", "marketplace_price")
     def _compute_marketplace_is_available(self):
         for deck in self:
@@ -35,6 +57,52 @@ class CardDeckDeckMarketplace(models.Model):
                 and deck.approval_status == "approved"
                 and (deck.marketplace_price or 0.0) > 0.0
             )
+
+    @api.depends("marketplace_for_sale_credits", "marketplace_active",
+                 "is_public", "approval_status", "marketplace_price_credits")
+    def _compute_marketplace_credits_available(self):
+        for deck in self:
+            deck.marketplace_credits_available = bool(
+                deck.marketplace_for_sale_credits
+                and deck.marketplace_active
+                and deck.is_public
+                and deck.approval_status == "approved"
+                and deck.marketplace_price_credits
+            )
+
+    def _compute_marketplace_sales_count(self):
+        Purchase = self.env["carddecks_marketplace.purchase"].sudo()
+        for deck in self:
+            deck.marketplace_sales_count = Purchase.search_count([
+                ("deck_id", "=", deck.id), ("state", "=", "succeeded"),
+            ])
+
+    def marketplace_credits_price(self):
+        self.ensure_one()
+        return int(self.marketplace_price_credits or 0)
+
+    def marketplace_seller_is_premium(self):
+        """Only premium creators may sell (phase 1 decision, 29 Dec 2026)."""
+        self.ensure_one()
+        if not self.creator_user_id:
+            return False
+        plan = self.env["user.subscription"].sudo().get_effective_plan_type(
+            self.creator_user_id.id)
+        return plan == "premium"
+
+    def marketplace_credits_sellable(self):
+        """Listed for credits AND creator currently premium.
+
+        If the creator's premium expires, sales are suspended (this
+        returns False) while existing buyers keep their entitlement.
+        """
+        self.ensure_one()
+        return bool(self.marketplace_credits_available
+                    and self.marketplace_seller_is_premium())
+
+    def marketplace_user_owns(self, user):
+        self.ensure_one()
+        return self._marketplace_user_has_entitlement(user)
 
     def _marketplace_user_has_entitlement(self, user):
         self.ensure_one()
@@ -55,7 +123,7 @@ class CardDeckDeckMarketplace(models.Model):
         self.ensure_one()
         user = user or self.env.user
 
-        if self.marketplace_is_available:
+        if self.marketplace_is_available or self.marketplace_credits_available:
             if user._is_public():
                 return False
             if self.creator_user_id and self.creator_user_id.id == user.id:
@@ -84,14 +152,16 @@ class CardDeckDeckMarketplace(models.Model):
         user = user or self.env.user
         decks = super().get_accessible_decks(user=user, deck_type=deck_type, limit=limit)
 
-        # Only show marketplace sale decks to authenticated users (not public visitors)
-        if user and not user._is_public():
-            marketplace_domain = [
-                ("is_public", "=", True),
-                ("marketplace_is_available", "=", True),
-            ]
-            marketplace_decks = self.search(marketplace_domain, order="play_count desc")
-            decks = (decks | marketplace_decks)
+        # Marketplace decks are browsable by everyone, including signed-out
+        # visitors (price badge visible; buying requires an account).
+        marketplace_domain = [
+            ("is_public", "=", True),
+            "|",
+            ("marketplace_is_available", "=", True),
+            ("marketplace_credits_available", "=", True),
+        ]
+        marketplace_decks = self.search(marketplace_domain, order="play_count desc")
+        decks = (decks | marketplace_decks)
 
         if limit:
             return decks[: int(limit)]

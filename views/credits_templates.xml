@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Reusable buy CTA for a deck sold for credits.
+             Expects: deck, user, is_en in context. -->
+        <template id="credits_buy_cta" name="Credits buy CTA">
+            <t t-if="deck.marketplace_credits_available">
+                <div class="mb-2">
+                    <span class="badge bg-dark">
+                        <i class="fa fa-coins me-1"></i><span t-esc="deck.marketplace_credits_price()"/>
+                        <t t-if="is_en">credits</t><t t-else="">créditos</t>
+                    </span>
+                    <t t-if="deck.marketplace_sales_count">
+                        <small class="text-muted ms-1">
+                            <span t-esc="deck.marketplace_sales_count"/>
+                            <t t-if="is_en">sold</t><t t-else="">vendidos</t>
+                        </small>
+                    </t>
+                </div>
+                <t t-if="user._is_public()">
+                    <a t-att-href="'/web/login?redirect=/deck/%s/buy-credits' % deck.id"
+                       class="btn btn-dark w-100 mb-2">
+                        <i class="fa fa-shopping-cart me-1"></i>
+                        <t t-if="is_en">Buy for <span t-esc="deck.marketplace_credits_price()"/> credits</t>
+                        <t t-else="">Comprar por <span t-esc="deck.marketplace_credits_price()"/> créditos</t>
+                    </a>
+                </t>
+                <t t-elif="deck.creator_user_id.id == user.id">
+                    <div class="small text-muted mb-2">
+                        <t t-if="is_en">Your deck, on sale.</t>
+                        <t t-else="">O teu baralho, à venda.</t>
+                    </div>
+                </t>
+                <t t-elif="deck.marketplace_user_owns(user)">
+                    <div class="small text-success mb-2">
+                        <i class="fa fa-check me-1"></i>
+                        <t t-if="is_en">Purchased — yours to play.</t>
+                        <t t-else="">Comprado — é teu para jogar.</t>
+                    </div>
+                </t>
+                <t t-elif="deck.marketplace_credits_sellable()">
+                    <a t-att-href="'/deck/%s/buy-credits' % deck.id"
+                       class="btn btn-dark w-100 mb-2">
+                        <i class="fa fa-shopping-cart me-1"></i>
+                        <t t-if="is_en">Buy for <span t-esc="deck.marketplace_credits_price()"/> credits</t>
+                        <t t-else="">Comprar por <span t-esc="deck.marketplace_credits_price()"/> créditos</t>
+                    </a>
+                </t>
+                <t t-else="">
+                    <div class="small text-muted mb-2">
+                        <t t-if="is_en">Sales temporarily suspended.</t>
+                        <t t-else="">Vendas temporariamente suspensas.</t>
+                    </div>
+                </t>
+            </t>
+        </template>
+
+        <!-- Listing (featured + grid): price badge / buy button above
+             the Preview/Play row. Two specs: featured card, then grid. -->
+        <template id="deck_list_credits_cta" inherit_id="subscription_plans.deck_list_page" priority="30">
+            <xpath expr="//div[@class='d-flex gap-2']" position="before">
+                <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                <t t-call="carddecks_marketplace.credits_buy_cta"/>
+            </xpath>
+            <xpath expr="(//div[@class='d-flex gap-2'])[position()&gt;1]" position="before">
+                <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                <t t-call="carddecks_marketplace.credits_buy_cta"/>
+            </xpath>
+        </template>
+
+        <!-- Deck detail: CTA above footer + at the end of the preview -->
+        <template id="deck_detail_credits_cta" inherit_id="subscription_plans.deck_detail_page" priority="30">
+            <xpath expr="//div[@class='card-footer']" position="before">
+                <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                <div class="px-3 pt-3">
+                    <t t-call="carddecks_marketplace.credits_buy_cta"/>
+                </div>
+            </xpath>
+            <xpath expr="//div[@class='preview-cards']" position="after">
+                <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                <t t-if="deck.marketplace_credits_available and not deck.marketplace_user_owns(user) and deck.creator_user_id.id != user.id">
+                    <div class="alert alert-light border mt-3 text-center">
+                        <p class="mb-2">
+                            <t t-if="is_en">Liked the preview? Buy the full deck for
+                                <strong><span t-esc="deck.marketplace_credits_price()"/> credits</strong>
+                                and play or listen to it whenever you want.</t>
+                            <t t-else="">Gostaste da pré-visualização? Compra o baralho completo por
+                                <strong><span t-esc="deck.marketplace_credits_price()"/> créditos</strong>
+                                e joga ou ouve quando quiseres.</t>
+                        </p>
+                        <t t-call="carddecks_marketplace.credits_buy_cta"/>
+                    </div>
+                </t>
+            </xpath>
+        </template>
+
+        <!-- Buy confirmation page -->
+        <template id="buy_credits_page" name="Buy Deck with Credits">
+            <t t-call="website.layout">
+                <div id="wrap">
+                    <div class="container mt-4 mb-5" style="max-width:640px">
+                        <div class="card">
+                            <div class="card-header">
+                                <h2 class="mb-0">
+                                    <t t-if="is_en">Buy deck</t>
+                                    <t t-else="">Comprar baralho</t>
+                                </h2>
+                            </div>
+                            <div class="card-body">
+                                <h4 class="mb-1" t-esc="deck.name"/>
+                                <p class="text-muted" t-esc="deck.description"/>
+                                <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                                <ul class="list-unstyled">
+                                    <li>
+                                        <t t-if="is_en">Price:</t><t t-else="">Preço:</t>
+                                        <strong><span t-esc="price"/>
+                                            <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
+                                    </li>
+                                    <li>
+                                        <t t-if="is_en">Your balance:</t><t t-else="">O teu saldo:</t>
+                                        <strong><span t-esc="balance"/>
+                                            <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
+                                    </li>
+                                    <li t-if="not missing">
+                                        <t t-if="is_en">Balance after buying:</t>
+                                        <t t-else="">Saldo depois da compra:</t>
+                                        <strong><span t-esc="balance_after"/>
+                                            <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
+                                    </li>
+                                </ul>
+                                <p class="small text-muted">
+                                    <t t-if="is_en">You get permanent access to play and listen to
+                                        this deck. It is not an editable copy. Credits are not
+                                        money and purchases are final.</t>
+                                    <t t-else="">Recebes acesso permanente para jogar e ouvir
+                                        este baralho. Não é uma cópia editável. Os créditos não
+                                        são dinheiro e as compras são finais.</t>
+                                </p>
+                                <t t-if="not sellable">
+                                    <div class="alert alert-warning">
+                                        <t t-if="is_en">Sales of this deck are temporarily suspended.</t>
+                                        <t t-else="">As vendas deste baralho estão temporariamente suspensas.</t>
+                                    </div>
+                                </t>
+                                <t t-elif="missing">
+                                    <div class="alert alert-warning">
+                                        <t t-if="is_en">You are missing <strong><span t-esc="missing"/> credits</strong>.</t>
+                                        <t t-else="">Faltam-te <strong><span t-esc="missing"/> créditos</strong>.</t>
+                                    </div>
+                                    <a href="/ai/credits" class="btn btn-primary btn-lg w-100 mb-2">
+                                        <i class="fa fa-coins me-1"></i>
+                                        <t t-if="is_en">Buy credits</t>
+                                        <t t-else="">Comprar créditos</t>
+                                    </a>
+                                </t>
+                                <t t-else="">
+                                    <form t-att-action="'/deck/%s/buy-credits/confirm' % deck.id" method="post">
+                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                        <button type="submit" class="btn btn-success btn-lg w-100">
+                                            <i class="fa fa-check me-1"></i>
+                                            <t t-if="is_en">Confirm purchase</t>
+                                            <t t-else="">Confirmar compra</t>
+                                        </button>
+                                    </form>
+                                </t>
+                                <a t-att-href="'/deck/%s' % deck.id" class="btn btn-outline-secondary w-100 mt-2">
+                                    <t t-if="is_en">Back</t><t t-else="">Voltar</t>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </template>
+
+        <!-- Sell box in the deck editor (premium creators) -->
+        <template id="deck_edit_sell_credits" inherit_id="carddecks_game_premium.deck_edit_page" priority="30">
+            <xpath expr="//form[contains(@class,'deck-editor-form')]" position="after">
+                <t t-if="mode == 'edit' and deck">
+                    <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                    <div class="deck-editor-surface mt-4">
+                        <h2 class="h5">
+                            <i class="fa fa-store me-1"></i>
+                            <t t-if="is_en">Sell this deck for credits</t>
+                            <t t-else="">Vender este baralho por créditos</t>
+                        </h2>
+                        <div t-if="request.params.get('marketplace_msg')"
+                             class="alert alert-success" t-esc="request.params.get('marketplace_msg')"/>
+                        <div t-if="request.params.get('marketplace_error')"
+                             class="alert alert-danger" t-esc="request.params.get('marketplace_error')"/>
+                        <p class="small text-muted">
+                            <t t-if="is_en">Only premium users can sell, and the deck must be
+                                public and approved. You receive 80% of the price in credits;
+                                20% stays with the platform. Buyers get permanent access to
+                                play and listen (not an editable copy). If your premium
+                                expires, sales are suspended and buyers keep access.</t>
+                            <t t-else="">Só utilizadores premium podem vender, e o baralho tem de
+                                estar público e aprovado. Recebes 80% do preço em créditos;
+                                20% ficam para a plataforma. Quem compra recebe acesso
+                                permanente para jogar e ouvir (não é cópia editável). Se o teu
+                                premium expirar, as vendas ficam suspensas e quem comprou
+                                mantém o acesso.</t>
+                        </p>
+                        <t t-if="deck.marketplace_credits_available and not deck.marketplace_credits_sellable()">
+                            <div class="alert alert-warning">
+                                <t t-if="is_en">This deck is listed but sales are suspended
+                                    (premium inactive or deck not public/approved).</t>
+                                <t t-else="">Este baralho está listado mas as vendas estão
+                                    suspensas (premium inativo ou baralho não público/aprovado).</t>
+                            </div>
+                        </t>
+                        <div class="small text-muted mb-3">
+                            <t t-if="is_en">Sales so far:</t><t t-else="">Vendas até agora:</t>
+                            <strong><span t-esc="deck.marketplace_sales_count"/></strong>
+                        </div>
+                        <form t-att-action="'/marketplace/deck/%s/sell' % deck.id" method="post"
+                              class="row g-3 align-items-end">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           name="for_sale_credits" id="for_sale_credits"
+                                           t-att-checked="deck.marketplace_for_sale_credits"/>
+                                    <label class="form-check-label" for="for_sale_credits">
+                                        <t t-if="is_en">Put on sale</t>
+                                        <t t-else="">Pôr à venda</t>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="price_credits">
+                                    <t t-if="is_en">Price (credits)</t>
+                                    <t t-else="">Preço (créditos)</t>
+                                </label>
+                                <select class="form-select" name="price_credits" id="price_credits">
+                                    <t t-foreach="['50','100','200','300','500']" t-as="tier">
+                                        <option t-att-value="tier"
+                                                t-att-selected="deck.marketplace_price_credits == tier"
+                                                t-esc="tier"/>
+                                    </t>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-dark w-100">
+                                    <t t-if="is_en">Save sale settings</t>
+                                    <t t-else="">Guardar venda</t>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </t>
+            </xpath>
+        </template>
+
+        <!-- Purchased section inside My Decks -->
+        <template id="my_decks_purchased" inherit_id="carddecks_game_premium.my_decks_page" priority="30">
+            <xpath expr="//div[@class='row']" position="after">
+                <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                <t t-set="purchased" t-value="request.env['carddecks_marketplace.entitlement'].sudo().search([('user_id','=',user.id),('active','=',True)])"/>
+                <t t-if="purchased">
+                    <h2 class="h4 mt-5 mb-3">
+                        <i class="fa fa-shopping-bag me-1"></i>
+                        <t t-if="is_en">Purchased</t><t t-else="">Comprados</t>
+                    </h2>
+                    <div class="row">
+                        <t t-foreach="purchased" t-as="ent">
+                            <div class="col-md-6 col-lg-4 mb-4">
+                                <div class="card h-100">
+                                    <div class="card-body d-flex flex-column">
+                                        <h5 class="card-title" t-esc="ent.deck_id.name"/>
+                                        <p class="card-text text-muted flex-grow-1" t-esc="ent.deck_id.description"/>
+                                        <div class="d-flex gap-2">
+                                            <a t-att-href="'/deck/%s/play' % ent.deck_id.id"
+                                               class="btn btn-success btn-sm w-100">
+                                                <i class="fa fa-play me-1"></i>
+                                                <t t-if="is_en">Play</t><t t-else="">Jogar</t>
+                                            </a>
+                                            <a t-att-href="'/deck/%s/audio' % ent.deck_id.id"
+                                               class="btn btn-outline-primary btn-sm w-100">
+                                                <i class="fa fa-headphones me-1"></i>
+                                                <t t-if="is_en">Listen</t><t t-else="">Ouvir</t>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+                </t>
+            </xpath>
+        </template>
+
+        <!-- Purchased page (also for non-premium buyers) -->
+        <template id="purchased_page" name="Purchased Decks">
+            <t t-call="website.layout">
+                <div id="wrap">
+                    <div class="container mt-4 mb-5">
+                        <h1 class="mb-3">
+                            <t t-if="is_en">Purchased decks</t>
+                            <t t-else="">Baralhos comprados</t>
+                        </h1>
+                        <t t-if="not entitlements">
+                            <div class="alert alert-info">
+                                <t t-if="is_en">You have not bought any deck yet.</t>
+                                <t t-else="">Ainda não compraste nenhum baralho.</t>
+                                <a href="/decks">
+                                    <t t-if="is_en">Browse decks</t>
+                                    <t t-else="">Ver baralhos</t>
+                                </a>
+                            </div>
+                        </t>
+                        <div class="row">
+                            <t t-foreach="entitlements" t-as="ent">
+                                <div class="col-md-6 col-lg-4 mb-4">
+                                    <div class="card h-100">
+                                        <div class="card-body d-flex flex-column">
+                                            <h5 class="card-title" t-esc="ent.deck_id.name"/>
+                                            <p class="card-text text-muted flex-grow-1" t-esc="ent.deck_id.description"/>
+                                            <div class="d-flex gap-2">
+                                                <a t-att-href="'/deck/%s/play' % ent.deck_id.id"
+                                                   class="btn btn-success btn-sm w-100">
+                                                    <i class="fa fa-play me-1"></i>
+                                                    <t t-if="is_en">Play</t><t t-else="">Jogar</t>
+                                                </a>
+                                                <a t-att-href="'/deck/%s/audio' % ent.deck_id.id"
+                                                   class="btn btn-outline-primary btn-sm w-100">
+                                                    <i class="fa fa-headphones me-1"></i>
+                                                    <t t-if="is_en">Listen</t><t t-else="">Ouvir</t>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </template>
+
+        <!-- Dropdown entry -->
+        <template id="user_dropdown_purchased" inherit_id="portal.user_dropdown" priority="31">
+            <xpath expr="//div[@class='dropdown-divider']" position="before">
+                <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                <a href="/my/purchased" role="menuitem" class="dropdown-item ps-3">
+                    <i class="fa fa-fw fa-shopping-bag me-1 small text-muted"/>
+                    <t t-if="is_en">Purchased decks</t>
+                    <t t-else="">Baralhos comprados</t>
+                </a>
+            </xpath>
+        </template>
+
+        <!-- Premium exchange box on the AI credits page -->
+        <template id="credits_page_exchange" inherit_id="carddecks_ai.credits_page" priority="30">
+            <xpath expr="//div[@class='row g-3']" position="after">
+                <t t-set="is_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+                <div class="card p-3 mt-4">
+                    <h2 class="h5">
+                        <i class="fa fa-crown me-1"></i>
+                        <t t-if="is_en">Exchange credits for premium</t>
+                        <t t-else="">Trocar créditos por premium</t>
+                    </h2>
+                    <p class="small text-muted">
+                        <t t-if="is_en">700 credits = 1 month of premium (max 3 months per
+                            exchange). Your balance: <strong><span t-esc="balance"/> credits</strong>.</t>
+                        <t t-else="">700 créditos = 1 mês premium (máximo 3 meses por
+                            troca). O teu saldo: <strong><span t-esc="balance"/> créditos</strong>.</t>
+                    </p>
+                    <form method="post" action="/marketplace/premium/exchange"
+                          class="row g-2 align-items-end">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div class="col-6">
+                            <label class="form-label" for="exchange_months">
+                                <t t-if="is_en">Months</t><t t-else="">Meses</t>
+                            </label>
+                            <select class="form-select" name="months" id="exchange_months">
+                                <option value="1">1 (700)</option>
+                                <option value="2">2 (1400)</option>
+                                <option value="3">3 (2100)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <button type="submit" class="btn btn-dark w-100">
+                                <t t-if="is_en">Exchange</t><t t-else="">Trocar</t>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </xpath>
+        </template>
+
+        <!-- Premium exchange result page -->
+        <template id="premium_exchange_page" name="Exchange Credits for Premium">
+            <t t-call="website.layout">
+                <div id="wrap">
+                    <div class="container my-5" style="max-width:640px">
+                        <h1>
+                            <t t-if="is_en">Exchange credits for premium</t>
+                            <t t-else="">Trocar créditos por premium</t>
+                        </h1>
+                        <div t-if="message" class="alert alert-success" t-esc="message"/>
+                        <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                        <p>
+                            <t t-if="is_en">Balance: <strong><span t-esc="balance"/> credits</strong></t>
+                            <t t-else="">Saldo: <strong><span t-esc="balance"/> créditos</strong></t>
+                        </p>
+                        <p t-if="premium_end">
+                            <t t-if="is_en">Premium active until
+                                <strong><span t-esc="premium_end.strftime('%d/%m/%Y')"/></strong>.</t>
+                            <t t-else="">Premium ativo até
+                                <strong><span t-esc="premium_end.strftime('%d/%m/%Y')"/></strong>.</t>
+                        </p>
+                        <p class="small text-muted">
+                            <t t-if="is_en">700 credits = 1 month of premium, max 3 months
+                                per exchange. Months are added to your current premium
+                                end date, or start today if you are not premium yet.</t>
+                            <t t-else="">700 créditos = 1 mês premium, máximo 3 meses por
+                                troca. Os meses somam à data de fim atual do premium, ou
+                                começam hoje se ainda não fores premium.</t>
+                        </p>
+                        <form method="post" action="/marketplace/premium/exchange"
+                              class="row g-2 align-items-end">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="col-6">
+                                <label class="form-label" for="exchange_months2">
+                                    <t t-if="is_en">Months</t><t t-else="">Meses</t>
+                                </label>
+                                <select class="form-select" name="months" id="exchange_months2">
+                                    <option value="1">1 (700)</option>
+                                    <option value="2">2 (1400)</option>
+                                    <option value="3">3 (2100)</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <button type="submit" class="btn btn-dark w-100">
+                                    <t t-if="is_en">Exchange</t><t t-else="">Trocar</t>
+                                </button>
+                            </div>
+                        </form>
+                        <a href="/ai/credits" class="btn btn-outline-secondary mt-3">
+                            <t t-if="is_en">Back to credits</t>
+                            <t t-else="">Voltar aos créditos</t>
+                        </a>
+                    </div>
+                </div>
+            </t>
+        </template>
+    </data>
+</odoo>

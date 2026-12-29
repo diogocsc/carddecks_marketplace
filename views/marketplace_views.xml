@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Admin: purchases (money + credits) -->
+        <record id="view_marketplace_purchase_tree" model="ir.ui.view">
+            <field name="name">carddecks_marketplace.purchase.tree</field>
+            <field name="model">carddecks_marketplace.purchase</field>
+            <field name="arch" type="xml">
+                <tree string="Deck Purchases">
+                    <field name="create_date"/>
+                    <field name="deck_id"/>
+                    <field name="buyer_user_id"/>
+                    <field name="seller_user_id"/>
+                    <field name="payment_method"/>
+                    <field name="price_credits"/>
+                    <field name="commission_credits"/>
+                    <field name="seller_credits"/>
+                    <field name="amount_total"/>
+                    <field name="currency_id"/>
+                    <field name="state"/>
+                </tree>
+            </field>
+        </record>
+        <record id="view_marketplace_purchase_form" model="ir.ui.view">
+            <field name="name">carddecks_marketplace.purchase.form</field>
+            <field name="model">carddecks_marketplace.purchase</field>
+            <field name="arch" type="xml">
+                <form string="Deck Purchase">
+                    <sheet>
+                        <group>
+                            <group>
+                                <field name="deck_id"/>
+                                <field name="buyer_user_id"/>
+                                <field name="seller_user_id"/>
+                                <field name="payment_method"/>
+                                <field name="state"/>
+                            </group>
+                            <group string="Credits">
+                                <field name="price_credits"/>
+                                <field name="commission_credits"/>
+                                <field name="seller_credits"/>
+                                <field name="commission_percent"/>
+                            </group>
+                            <group string="Money (Stripe)">
+                                <field name="amount_total"/>
+                                <field name="amount_commission"/>
+                                <field name="amount_seller"/>
+                                <field name="currency_id"/>
+                                <field name="stripe_payment_intent_id"/>
+                            </group>
+                        </group>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+        <record id="view_marketplace_purchase_search" model="ir.ui.view">
+            <field name="name">carddecks_marketplace.purchase.search</field>
+            <field name="model">carddecks_marketplace.purchase</field>
+            <field name="arch" type="xml">
+                <search string="Deck Purchases">
+                    <field name="deck_id"/>
+                    <field name="buyer_user_id"/>
+                    <field name="seller_user_id"/>
+                    <filter name="credits" string="Credits"
+                            domain="[('payment_method','=','credits')]"/>
+                    <filter name="succeeded" string="Succeeded"
+                            domain="[('state','=','succeeded')]"/>
+                    <group expand="0" string="Group By">
+                        <filter name="group_seller" string="Seller"
+                                context="{'group_by':'seller_user_id'}"/>
+                        <filter name="group_deck" string="Deck"
+                                context="{'group_by':'deck_id'}"/>
+                    </group>
+                </search>
+            </field>
+        </record>
+        <record id="action_marketplace_purchases" model="ir.actions.act_window">
+            <field name="name">Deck Purchases</field>
+            <field name="res_model">carddecks_marketplace.purchase</field>
+            <field name="view_mode">tree,form</field>
+            <field name="search_view_id" ref="view_marketplace_purchase_search"/>
+        </record>
+
+        <!-- Admin: entitlements -->
+        <record id="view_marketplace_entitlement_tree" model="ir.ui.view">
+            <field name="name">carddecks_marketplace.entitlement.tree</field>
+            <field name="model">carddecks_marketplace.entitlement</field>
+            <field name="arch" type="xml">
+                <tree string="Deck Entitlements">
+                    <field name="create_date"/>
+                    <field name="deck_id"/>
+                    <field name="user_id"/>
+                    <field name="purchase_id"/>
+                    <field name="active"/>
+                </tree>
+            </field>
+        </record>
+        <record id="action_marketplace_entitlements" model="ir.actions.act_window">
+            <field name="name">Deck Entitlements</field>
+            <field name="res_model">carddecks_marketplace.entitlement</field>
+            <field name="view_mode">tree,form</field>
+        </record>
+
+        <!-- Admin: decks for sale (remove from sale here) -->
+        <record id="view_marketplace_deck_sale_tree" model="ir.ui.view">
+            <field name="name">carddecks.deck.marketplace.sale.tree</field>
+            <field name="model">carddecks.deck</field>
+            <field name="arch" type="xml">
+                <tree string="Decks for Sale" editable="bottom">
+                    <field name="name"/>
+                    <field name="creator_user_id"/>
+                    <field name="marketplace_for_sale_credits"/>
+                    <field name="marketplace_price_credits"/>
+                    <field name="marketplace_credits_available"/>
+                    <field name="marketplace_sales_count"/>
+                    <field name="marketplace_for_sale"/>
+                    <field name="marketplace_price"/>
+                    <field name="marketplace_active"/>
+                </tree>
+            </field>
+        </record>
+        <record id="action_marketplace_decks_for_sale" model="ir.actions.act_window">
+            <field name="name">Decks for Sale</field>
+            <field name="res_model">carddecks.deck</field>
+            <field name="view_mode">tree,form</field>
+            <field name="view_id" ref="view_marketplace_deck_sale_tree"/>
+            <field name="domain">['|',('marketplace_for_sale_credits','=',True),('marketplace_for_sale','=',True)]</field>
+        </record>
+
+        <menuitem id="menu_marketplace_root" name="Marketplace"
+                  groups="base.group_system" sequence="90"/>
+        <menuitem id="menu_marketplace_purchases" name="Purchases"
+                  parent="menu_marketplace_root"
+                  action="action_marketplace_purchases" sequence="10"/>
+        <menuitem id="menu_marketplace_entitlements" name="Entitlements"
+                  parent="menu_marketplace_root"
+                  action="action_marketplace_entitlements" sequence="20"/>
+        <menuitem id="menu_marketplace_decks_for_sale" name="Decks for Sale"
+                  parent="menu_marketplace_root"
+                  action="action_marketplace_decks_for_sale" sequence="30"/>
+    </data>
+</odoo>

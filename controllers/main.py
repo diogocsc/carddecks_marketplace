@@ -86,6 +86,8 @@ class CardDecksMarketplaceController(http.Controller):
 
         if seller.stripe_account_id:
             acct = stripe.Account.retrieve(seller.stripe_account_id)
+            if hasattr(acct, "to_dict"):
+                acct = acct.to_dict()
             seller.write(
                 {
                     "charges_enabled": bool(acct.get("charges_enabled")),
@@ -238,6 +240,8 @@ class CardDecksMarketplaceController(http.Controller):
 
         try:
             event = stripe.Webhook.construct_event(payload, sig_header, webhook_secret)
+            if hasattr(event, "to_dict"):
+                event = event.to_dict()
         except Exception as e:
             _logger.error("Webhook error: %s", str(e))
             return request.make_response("Invalid webhook", status=400)

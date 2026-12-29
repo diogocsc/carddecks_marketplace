@@ -404,6 +404,22 @@
             </xpath>
         </template>
 
+
+        <!-- Euro sale is not available right now: hide the "Preço de
+             venda (€)" field in the deck editor and the euro price in
+             My Decks. Field/data and the euro flow stay intact. -->
+        <template id="deck_edit_hide_euro_price"
+                  inherit_id="carddecks_game_premium.deck_edit_page"
+                  priority="40">
+            <xpath expr="//div[label[@for='sale_price']]" position="replace"/>
+        </template>
+        <template id="my_decks_hide_euro_price"
+                  inherit_id="carddecks_game_premium.my_decks_page"
+                  priority="40">
+            <xpath expr="//t[@t-if=&quot;deck.listing_status == 'for_sale'&quot;]"
+                   position="replace"/>
+        </template>
+
         <!-- Premium exchange box on the AI credits page -->
         <template id="credits_page_exchange" inherit_id="carddecks_ai.credits_page" priority="30">
             <xpath expr="//div[hasclass('row') and hasclass('g-3')]" position="after">

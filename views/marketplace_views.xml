@@ -113,8 +113,8 @@
                     <field name="marketplace_price_credits"/>
                     <field name="marketplace_credits_available"/>
                     <field name="marketplace_sales_count"/>
-                    <field name="marketplace_for_sale"/>
-                    <field name="marketplace_price"/>
+                    <!-- Euro sale unavailable: marketplace_for_sale /
+                         marketplace_price columns hidden (data kept). -->
                     <field name="marketplace_active"/>
                     <field name="listing_status" readonly="1"/>
                 </tree>

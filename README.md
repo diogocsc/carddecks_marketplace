@@ -26,6 +26,9 @@ not the focus.
   public, Listed (Premium) for premium decks, else Listed (Free)).
   Buyers keep their access either way.
 - Play rewards for creators: designed, deferred.
+- Euro sale UI is hidden (editor "Preço de venda (€)", My Decks euro
+  price, backend euro columns, public euro buy CTA) while euro sale
+  is unavailable; fields, data and the euro checkout flow are kept.
 
 ## Testing a purchase (needs a second account)
 

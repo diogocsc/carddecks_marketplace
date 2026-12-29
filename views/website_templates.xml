@@ -1,26 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
-        <!-- Add Buy CTA into deck detail page -->
-        <template id="deck_detail_marketplace_cta" inherit_id="subscription_plans.deck_detail_page" priority="25">
-            <xpath expr="//div[@class='card-footer']//div[1]" position="before">
-                <t t-if="deck.marketplace_is_available and not user._is_public() and user.id != deck.creator_user_id.id">
-                    <div class="mb-2">
-                        <a t-attf-href="/deck/#{deck.id}/buy" class="btn btn-primary btn-lg w-100">
-                            Buy this deck for
-                            <span t-esc="deck.marketplace_price"/> EUR
-                        </a>
-                    </div>
-                </t>
-                <t t-if="deck.marketplace_is_available and user._is_public()">
-                    <div class="mb-2">
-                        <a href="/web/signup" class="btn btn-primary btn-lg w-100">
-                            Sign up to buy this deck
-                        </a>
-                    </div>
-                </t>
-            </xpath>
-        </template>
+        <!-- Euro buy CTA removed from the public deck page while euro
+             sale is unavailable; /deck/<id>/buy flow itself is intact. -->
 
         <template id="buy_page" name="Buy Deck">
             <t t-call="website.layout">

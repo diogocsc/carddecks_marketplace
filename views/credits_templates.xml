@@ -19,8 +19,8 @@
                     <a t-att-href="'/web/login?redirect=/deck/%s/buy-credits' % deck.id"
                        class="btn btn-dark w-100 mb-2">
                         <i class="fa fa-shopping-cart me-1"></i>
-                        <t t-if="is_en">Buy for <span t-esc="deck.marketplace_credits_price()"/> credits</t>
-                        <t t-else="">Comprar por <span t-esc="deck.marketplace_credits_price()"/> créditos</t>
+                        <t t-if="is_en" t-esc="'Buy for %s credits' % deck.marketplace_credits_price()"/>
+                        <t t-else="" t-esc="'Comprar por %s créditos' % deck.marketplace_credits_price()"/>
                     </a>
                 </t>
                 <t t-elif="deck.creator_user_id.id == user.id">
@@ -40,8 +40,8 @@
                     <a t-att-href="'/deck/%s/buy-credits' % deck.id"
                        class="btn btn-dark w-100 mb-2">
                         <i class="fa fa-shopping-cart me-1"></i>
-                        <t t-if="is_en">Buy for <span t-esc="deck.marketplace_credits_price()"/> credits</t>
-                        <t t-else="">Comprar por <span t-esc="deck.marketplace_credits_price()"/> créditos</t>
+                        <t t-if="is_en" t-esc="'Buy for %s credits' % deck.marketplace_credits_price()"/>
+                        <t t-else="" t-esc="'Comprar por %s créditos' % deck.marketplace_credits_price()"/>
                     </a>
                 </t>
                 <t t-else="">
@@ -80,10 +80,10 @@
                     <div class="alert alert-light border mt-3 text-center">
                         <p class="mb-2">
                             <t t-if="is_en">Liked the preview? Buy the full deck for
-                                <strong><span t-esc="deck.marketplace_credits_price()"/> credits</strong>
+                                <strong t-esc="'%s credits' % deck.marketplace_credits_price()"/>
                                 and play or listen to it whenever you want.</t>
                             <t t-else="">Gostaste da pré-visualização? Compra o baralho completo por
-                                <strong><span t-esc="deck.marketplace_credits_price()"/> créditos</strong>
+                                <strong t-esc="'%s créditos' % deck.marketplace_credits_price()"/>
                                 e joga ou ouve quando quiseres.</t>
                         </p>
                         <t t-call="carddecks_marketplace.credits_buy_cta"/>
@@ -139,8 +139,8 @@
                                 </t>
                                 <t t-elif="missing">
                                     <div class="alert alert-warning">
-                                        <t t-if="is_en">You are missing <strong><span t-esc="missing"/> credits</strong>.</t>
-                                        <t t-else="">Faltam-te <strong><span t-esc="missing"/> créditos</strong>.</t>
+                                        <t t-if="is_en">You are missing <strong t-esc="'%s credits' % missing"/>.</t>
+                                        <t t-else="">Faltam-te <strong t-esc="'%s créditos' % missing"/>.</t>
                                     </div>
                                     <a href="/ai/credits" class="btn btn-primary btn-lg w-100 mb-2">
                                         <i class="fa fa-coins me-1"></i>
@@ -356,7 +356,15 @@
 
         <!-- Deck detail: plan badges + "Free deck" stat line -->
         <template id="deck_detail_hide_plan_badge" inherit_id="subscription_plans.deck_detail_page" priority="30">
-            <xpath expr="//div[hasclass('card-header')]//span[contains(@class,'badge-info') or contains(@class,'badge-warning') or contains(@class,'badge-success')]" position="attributes">
+            <!-- One xpath per badge: an or-predicate only matches the
+                 first span in the arch, leaving Free visible. -->
+            <xpath expr="//div[hasclass('card-header')]//span[contains(@class,'badge-info')]" position="attributes">
+                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+            </xpath>
+            <xpath expr="//div[hasclass('card-header')]//span[contains(@class,'badge-warning')]" position="attributes">
+                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+            </xpath>
+            <xpath expr="//div[hasclass('card-header')]//span[contains(@class,'badge-success')]" position="attributes">
                 <attribute name="t-if">not deck.marketplace_credits_available</attribute>
             </xpath>
             <xpath expr="//li[strong[contains(@t-esc,'deck_type')]]" position="attributes">
@@ -392,7 +400,7 @@
         <template id="credits_page_exchange" inherit_id="carddecks_ai.credits_page" priority="30">
             <xpath expr="//div[@class='row g-3']" position="after">
                 <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
-                <div class="card p-3 mt-4">
+                <div class="card p-3 mt-4" style="height:auto;min-height:0">
                     <h2 class="h5">
                         <i class="fa fa-crown me-1"></i>
                         <t t-if="is_en">Exchange credits for premium</t>
@@ -400,9 +408,9 @@
                     </h2>
                     <p class="small text-muted">
                         <t t-if="is_en">700 credits = 1 month of premium (max 3 months per
-                            exchange). Your balance: <strong><span t-esc="balance"/> credits</strong>.</t>
+                            exchange). Your balance: <strong t-esc="'%s credits' % balance"/>.</t>
                         <t t-else="">700 créditos = 1 mês premium (máximo 3 meses por
-                            troca). O teu saldo: <strong><span t-esc="balance"/> créditos</strong>.</t>
+                            troca). O teu saldo: <strong t-esc="'%s créditos' % balance"/>.</t>
                     </p>
                     <form method="post" action="/marketplace/premium/exchange"
                           class="row g-2 align-items-end">
@@ -439,8 +447,8 @@
                         <div t-if="message" class="alert alert-success" t-esc="message"/>
                         <div t-if="error" class="alert alert-danger" t-esc="error"/>
                         <p>
-                            <t t-if="is_en">Balance: <strong><span t-esc="balance"/> credits</strong></t>
-                            <t t-else="">Saldo: <strong><span t-esc="balance"/> créditos</strong></t>
+                            <t t-if="is_en">Balance: <strong t-esc="'%s credits' % balance"/></t>
+                            <t t-else="">Saldo: <strong t-esc="'%s créditos' % balance"/></t>
                         </p>
                         <p t-if="premium_end">
                             <t t-if="is_en">Premium active until

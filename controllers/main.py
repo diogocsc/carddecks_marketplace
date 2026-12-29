@@ -27,6 +27,10 @@ class CardDecksMarketplaceController(http.Controller):
         # Reuse subscription_plans Stripe configuration
         return request.env["stripe.payment"].sudo().get_stripe_config()
 
+    def _livemode_matches(self, stripe_object, config, allow_missing=False):
+        return request.env["stripe.payment"].sudo().stripe_livemode_matches(
+            stripe_object, config, allow_missing=allow_missing)
+
     def _commission_percent(self, deck):
         deck.ensure_one()
         if (deck.marketplace_commission_percent or 0.0) > 0.0:
@@ -56,6 +60,13 @@ class CardDecksMarketplaceController(http.Controller):
                 email=user.email or None,
                 metadata={"odoo_user_id": user.id, "odoo_db": request.env.cr.dbname},
             )
+            # Connected Account objects may not carry livemode; when
+            # they do, it must match the configured key mode.
+            if not self._livemode_matches(acct, config, allow_missing=True):
+                _logger.error(
+                    "Stripe Connect account livemode mismatch; "
+                    "refusing onboarding")
+                return request.redirect("/my/decks")
             seller.write(
                 {
                     "stripe_account_id": acct["id"],
@@ -88,6 +99,11 @@ class CardDecksMarketplaceController(http.Controller):
             acct = stripe.Account.retrieve(seller.stripe_account_id)
             if hasattr(acct, "to_dict"):
                 acct = acct.to_dict()
+            if not self._livemode_matches(acct, config, allow_missing=True):
+                _logger.error(
+                    "Stripe Connect account livemode mismatch on "
+                    "return; not updating seller state")
+                return request.redirect("/my/decks")
             seller.write(
                 {
                     "charges_enabled": bool(acct.get("charges_enabled")),
@@ -196,6 +212,13 @@ class CardDecksMarketplaceController(http.Controller):
             intent_kwargs.pop("excluded_payment_method_types")
             intent = stripe.PaymentIntent.create(**intent_kwargs)
 
+        if not self._livemode_matches(intent, config):
+            _logger.error(
+                "Stripe marketplace PaymentIntent mode mismatch; "
+                "refusing intent")
+            purchase.write({"state": "failed"})
+            return {"success": False, "error": "Payment mode mismatch"}
+
         purchase.write({"stripe_payment_intent_id": intent["id"]})
 
         return {"success": True, "client_secret": intent["client_secret"], "payment_intent_id": intent["id"]}
@@ -206,6 +229,11 @@ class CardDecksMarketplaceController(http.Controller):
         stripe.api_key = config["secret_key"]
 
         intent = stripe.PaymentIntent.retrieve(payment_intent_id)
+        if not self._livemode_matches(intent, config):
+            _logger.error(
+                "Stripe marketplace confirmation livemode mismatch; "
+                "refusing entitlement")
+            return {"success": False, "error": "Payment mode mismatch"}
         purchase = request.env["carddecks_marketplace.purchase"].sudo().find_by_intent(payment_intent_id)
         if not purchase:
             return {"success": False, "error": "Purchase not found"}
@@ -248,6 +276,13 @@ class CardDecksMarketplaceController(http.Controller):
 
         event_type = event.get("type")
         obj = event.get("data", {}).get("object", {}) or {}
+        if not (self._livemode_matches(event, config)
+                and self._livemode_matches(obj, config)):
+            _logger.error(
+                "Ignoring Stripe marketplace webhook with livemode "
+                "mismatch (event type %s)", event_type)
+            return request.make_response(
+                "Ignored: mode mismatch", status=200)
         pi_id = obj.get("id")
 
         if event_type in ("payment_intent.succeeded", "payment_intent.payment_failed") and pi_id:

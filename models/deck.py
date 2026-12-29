@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class CardDeckDeckMarketplace(models.Model):
@@ -82,6 +83,39 @@ class CardDeckDeckMarketplace(models.Model):
         except Exception:
             for deck in self:
                 deck.marketplace_sales_count = 0
+
+    def marketplace_has_buyers(self):
+        """True if anyone bought this deck (credits or euros).
+
+        A succeeded purchase or an active entitlement counts.
+        Failed/cancelled/refunded/processing purchases do not block
+        deletion (abandoned euro checkouts leave processing records),
+        unless an active entitlement still exists.
+        """
+        self.ensure_one()
+        Purchase = self.env["carddecks_marketplace.purchase"].sudo()
+        if Purchase.search_count([
+                ("deck_id", "=", self.id), ("state", "=", "succeeded")]):
+            return True
+        Entitlement = self.env["carddecks_marketplace.entitlement"].sudo()
+        return bool(Entitlement.search_count([
+            ("deck_id", "=", self.id), ("active", "=", True)]))
+
+    def unlink(self):
+        # A bought deck must never disappear under its buyers:
+        # block every deletion path (website, My Decks, backend).
+        for deck in self:
+            if deck.marketplace_has_buyers():
+                lang_en = (self.env.context.get("lang") or "").startswith("en")
+                raise UserError(
+                    "This deck has already been bought and cannot be "
+                    "deleted. You can unlist it so it is no longer "
+                    "for sale; buyers keep their access."
+                    if lang_en else
+                    "Este baralho já foi comprado e não pode ser "
+                    "apagado. Podes retirá-lo da venda; quem comprou "
+                    "mantém o acesso.")
+        return super().unlink()
 
     def marketplace_credits_price(self):
         self.ensure_one()

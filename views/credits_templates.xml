@@ -97,7 +97,7 @@
             <t t-call="website.layout">
                 <div id="wrap">
                     <div class="container mt-4 mb-5" style="max-width:640px">
-                        <div class="card">
+                        <div class="card" style="height:auto;width:auto;min-height:0;max-width:none">
                             <div class="card-header">
                                 <h2 class="mb-0">
                                     <t t-if="is_en">Buy deck</t>
@@ -253,7 +253,7 @@
 
         <!-- Purchased section inside My Decks -->
         <template id="my_decks_purchased" inherit_id="carddecks_game_premium.my_decks_page" priority="30">
-            <xpath expr="//div[@class='row']" position="after">
+            <xpath expr="//div[hasclass('row')]" position="after">
                 <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
                 <t t-set="purchased" t-value="request.env['carddecks_marketplace.entitlement'].sudo().search([('user_id','=',user.id),('active','=',True)])"/>
                 <t t-if="purchased">
@@ -402,7 +402,7 @@
 
         <!-- Premium exchange box on the AI credits page -->
         <template id="credits_page_exchange" inherit_id="carddecks_ai.credits_page" priority="30">
-            <xpath expr="//div[@class='row g-3']" position="after">
+            <xpath expr="//div[hasclass('row') and hasclass('g-3')]" position="after">
                 <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
                 <div class="card p-3 mt-4" style="height:auto;min-height:0">
                     <h2 class="h5">

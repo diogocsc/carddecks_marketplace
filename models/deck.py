@@ -47,6 +47,124 @@ class CardDeckDeckMarketplace(models.Model):
     marketplace_sales_count = fields.Integer(
         string="Marketplace Sales", compute="_compute_marketplace_sales_count",
     )
+    # Listing status to restore when the deck is taken off sale.
+    # ``listing_status`` itself lives in carddecks_game_premium (pulled in
+    # via carddecks_ai); while a sale checkbox is on it is forced to
+    # "for_sale" ("À venda") by create()/write() below.
+    marketplace_previous_listing_status = fields.Selection(
+        [("private", "Private"), ("unlisted", "Unlisted"),
+         ("listed_free", "Listed (Free)"),
+         ("listed_premium", "Listed (Premium)")],
+        string="Listing Status Before Sale", copy=False,
+        help="Restored automatically when the deck is removed from sale.",
+    )
+
+    # ------------------------------------------------------------------
+    # Keep listing_status in sync with the "Put on sale" checkboxes:
+    # ticking either sale box (credits or euros, backend or website)
+    # sets the status to "À venda" (for_sale); unticking the last one
+    # restores the status the deck had before it went on sale.
+    # Buyers' entitlements are untouched either way.
+    # ------------------------------------------------------------------
+    def _marketplace_fallback_listing_status(self, vals=None):
+        vals = vals or {}
+        is_public = vals.get("is_public", getattr(self, "is_public", False))
+        deck_type = vals.get("deck_type", getattr(self, "deck_type", False))
+        if not is_public:
+            return "private"
+        if deck_type == "premium":
+            return "listed_premium"
+        return "listed_free"
+
+    def _marketplace_sync_vals(self, vals, creating=False):
+        """Return a copy of vals with listing_status synced to sale flags."""
+        if "listing_status" not in self._fields:
+            return vals
+        vals = dict(vals)
+        was_on_sale = bool(
+            not creating and (self.marketplace_for_sale_credits
+                              or self.marketplace_for_sale))
+        credits = vals.get("marketplace_for_sale_credits",
+                           False if creating
+                           else self.marketplace_for_sale_credits)
+        euros = vals.get("marketplace_for_sale",
+                         False if creating else self.marketplace_for_sale)
+        on_sale = bool(credits or euros)
+        explicit = vals.get("listing_status")
+        previous = (False if creating
+                    else self.marketplace_previous_listing_status)
+        if on_sale:
+            # Remember where to go back to: an explicit non-sale status
+            # in the same write wins, then the stored previous status,
+            # then the current status, then a sensible fallback.
+            if explicit and explicit != "for_sale":
+                previous = explicit
+            elif not previous:
+                current = False if creating else self.listing_status
+                previous = (current if current and current != "for_sale"
+                            else self._marketplace_fallback_listing_status(vals))
+            vals["marketplace_previous_listing_status"] = previous
+            vals["listing_status"] = "for_sale"
+        elif was_on_sale:
+            # Last sale box unticked: restore previous status (an
+            # explicit non-sale status in the same write wins).
+            vals["listing_status"] = (
+                explicit if explicit and explicit != "for_sale"
+                else previous
+                or self._marketplace_fallback_listing_status(vals))
+            vals["marketplace_previous_listing_status"] = False
+        return vals
+
+    def _marketplace_validate_prices(self, vals, creating=False):
+        """A deck put on sale must have a price (existing rule)."""
+        sale_fields = {"marketplace_for_sale_credits",
+                       "marketplace_price_credits",
+                       "marketplace_for_sale", "marketplace_price"}
+        if not sale_fields.intersection(vals):
+            return
+        credits = vals.get("marketplace_for_sale_credits",
+                           False if creating
+                           else self.marketplace_for_sale_credits)
+        price_credits = vals.get(
+            "marketplace_price_credits",
+            False if creating else self.marketplace_price_credits)
+        euros = vals.get("marketplace_for_sale",
+                         False if creating else self.marketplace_for_sale)
+        price = vals.get("marketplace_price",
+                         0.0 if creating else self.marketplace_price)
+        lang_en = (self.env.context.get("lang") or "").startswith("en")
+        if credits and not price_credits:
+            raise UserError(
+                "Choose a credit price before putting the deck on sale."
+                if lang_en else
+                "Escolhe um preço em créditos antes de pôr o baralho "
+                "à venda.")
+        if euros and not (price or 0.0) > 0.0:
+            raise UserError(
+                "Set a price above zero before putting the deck on sale."
+                if lang_en else
+                "Define um preço acima de zero antes de pôr o baralho "
+                "à venda.")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        prepared = []
+        for vals in vals_list:
+            self._marketplace_validate_prices(vals, creating=True)
+            prepared.append(self._marketplace_sync_vals(vals, creating=True))
+        return super().create(prepared)
+
+    def write(self, vals):
+        relevant = {"marketplace_for_sale_credits", "marketplace_for_sale",
+                    "marketplace_price_credits", "marketplace_price",
+                    "listing_status"}
+        if not relevant.intersection(vals):
+            return super().write(vals)
+        for deck in self:
+            deck._marketplace_validate_prices(vals)
+            synced = deck._marketplace_sync_vals(vals)
+            super(CardDeckDeckMarketplace, deck).write(synced)
+        return True
 
     @api.depends("marketplace_for_sale", "marketplace_active", "is_public", "approval_status", "marketplace_price")
     def _compute_marketplace_is_available(self):

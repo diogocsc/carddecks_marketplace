@@ -18,6 +18,13 @@ not the focus.
   (`/ai/credits` exchange box).
 - If the creator's premium expires, sales are suspended; existing
   buyers keep access.
+- Ticking "Put on sale" (credits or euros, website or backend)
+  automatically sets the deck's listing status to "À venda"
+  (`for_sale`). Unticking the last sale box restores the listing
+  status the deck had before going on sale (stored in
+  `marketplace_previous_listing_status`; fallback: Private if not
+  public, Listed (Premium) for premium decks, else Listed (Free)).
+  Buyers keep their access either way.
 - Play rewards for creators: designed, deferred.
 
 ## Testing a purchase (needs a second account)

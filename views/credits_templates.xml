@@ -390,12 +390,16 @@
             <xpath expr="//div[hasclass('form-text') and contains(.,'does not enforce payment')]" position="replace">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <div class="form-text">
-                    <t t-if="is_en">Listing status only controls visibility. To sell,
-                        use "Sell this deck for credits" below: buyers must pay
-                        credits to play or listen.</t>
-                    <t t-else="">O estado de listagem só controla a visibilidade.
-                        Para vender, usa "Vender este baralho por créditos" abaixo:
-                        quem compra tem de pagar créditos para jogar ou ouvir.</t>
+                    <t t-if="is_en">To sell, use "Sell this deck for credits"
+                        below: ticking "Put on sale" automatically sets the
+                        listing status to "For Sale", and unticking restores
+                        the previous status. Buyers must pay credits to play
+                        or listen.</t>
+                    <t t-else="">Para vender, usa "Vender este baralho por
+                        créditos" abaixo: ao marcar "Pôr à venda", o estado
+                        passa automaticamente para "À venda", e ao desmarcar
+                        volta ao estado anterior. Quem compra tem de pagar
+                        créditos para jogar ou ouvir.</t>
                 </div>
             </xpath>
         </template>

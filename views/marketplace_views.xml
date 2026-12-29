@@ -116,6 +116,7 @@
                     <field name="marketplace_for_sale"/>
                     <field name="marketplace_price"/>
                     <field name="marketplace_active"/>
+                    <field name="listing_status" readonly="1"/>
                 </tree>
             </field>
         </record>

@@ -16,7 +16,7 @@ PRICE_TIERS = ("50", "100", "200", "300", "500")
 class MarketplaceCreditsController(http.Controller):
 
     def _is_en(self):
-        return (request.env.context.get("lang") or "").startswith("en")
+        return (request.httprequest.path or "").startswith("/en/")
 
     def _balance(self, user):
         account = request.env["carddecks.ai.credit.account"].sudo() \

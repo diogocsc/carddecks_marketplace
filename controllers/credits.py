@@ -45,10 +45,16 @@ class MarketplaceCreditsController(http.Controller):
         user = request.env.user
         price = deck.marketplace_credits_price()
         balance = self._balance(user)
+        split = request.env["carddecks_marketplace.purchase"] \
+            .credits_split(price)
         return request.render("carddecks_marketplace.buy_credits_page", {
             "deck": deck,
             "user": user,
             "price": price,
+            "commission_percent": split["commission_percent"],
+            "seller_percent": split["seller_percent"],
+            "commission_credits": split["commission_credits"],
+            "seller_credits": split["seller_credits"],
             "balance": balance,
             "balance_after": balance - price,
             "missing": max(price - balance, 0),

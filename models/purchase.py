@@ -59,6 +59,22 @@ class DeckPurchase(models.Model):
     def find_by_intent(self, payment_intent_id):
         return self.search([("stripe_payment_intent_id", "=", payment_intent_id)], limit=1)
 
+    @api.model
+    def credits_split(self, price):
+        """Split a credits price into platform commission / seller net.
+
+        Single source of truth for the credits commission, used both
+        when charging and when showing the split on the buy
+        confirmation page.
+        """
+        commission = int(price * CREDITS_COMMISSION_PERCENT / 100.0)
+        return {
+            "commission_percent": CREDITS_COMMISSION_PERCENT,
+            "seller_percent": 100.0 - CREDITS_COMMISSION_PERCENT,
+            "commission_credits": commission,
+            "seller_credits": price - commission,
+        }
+
     # ------------------------------------------------------------------
     # Phase 1: buy a deck with credits
     # ------------------------------------------------------------------
@@ -90,8 +106,9 @@ class DeckPurchase(models.Model):
                       "You already bought this deck.")
 
         price = deck.marketplace_credits_price()
-        commission = int(price * CREDITS_COMMISSION_PERCENT / 100.0)
-        seller_net = price - commission
+        split = self.credits_split(price)
+        commission = split["commission_credits"]
+        seller_net = split["seller_credits"]
 
         Account = self.env["carddecks.ai.credit.account"].sudo()
         buyer_account = Account.get_or_create(buyer)

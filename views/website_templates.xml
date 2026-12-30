@@ -76,7 +76,7 @@
                         <a href="/credits"
                            class="badge rounded-pill border text-decoration-none px-2 py-1"
                            t-att-title="'Your credits — buy or exchange' if is_en else 'Os teus créditos — comprar ou trocar'">
-                            <span class="me-1" style="font-weight:bold">◎</span>
+                            <span class="me-1" style="font-weight:bold">🪙</span>
                             <span t-esc="user_id.marketplace_credit_balance_formatted(is_en)"/>
                             <span t-if="is_en"> credits</span>
                             <span t-else=""> créditos</span>
@@ -88,7 +88,7 @@
                 <t t-if="not user_id._is_public()">
                     <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                     <a href="/credits" role="menuitem" class="dropdown-item ps-3">
-                        <span class="me-1 small text-muted" style="font-weight:bold">◎</span>
+                        <span class="me-1 small text-muted" style="font-weight:bold">🪙</span>
                         <span t-esc="user_id.marketplace_credit_balance_formatted(is_en)"/>
                         <span t-if="is_en"> credits</span>
                         <span t-else=""> créditos</span>

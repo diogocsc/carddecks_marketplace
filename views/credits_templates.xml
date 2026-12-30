@@ -102,6 +102,70 @@
             </xpath>
         </template>
 
+
+        <!-- For-sale deck: access is by buying with credits, not by
+             upgrading the subscription. Replace the generic access
+             warning and the footer Upgrade button (priority after the
+             PT/EN subscription_plans overrides). -->
+        <template id="deck_detail_access_credits" inherit_id="subscription_plans.deck_detail_page" priority="40">
+            <xpath expr="//div[contains(@class,'alert-warning')]" position="replace">
+                <t t-if="deck.marketplace_credits_available">
+                    <div class="alert alert-info">
+                        <i class="fa fa-coins"></i>
+                        <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                        <t t-if="deck.marketplace_credits_sellable()">
+                            <t t-if="is_en">Buy this deck for <strong t-esc="'%s credits' % deck.marketplace_credits_price()"/> for permanent access. No subscription upgrade needed.</t>
+                            <t t-else="">Compra este baralho por <strong t-esc="'%s créditos' % deck.marketplace_credits_price()"/> para acesso permanente. Não precisas de upgrade de subscrição.</t>
+                        </t>
+                        <t t-elif="not deck.creator_user_id">
+                            <t t-if="is_en">This deck has no seller associated, so it cannot be bought.</t>
+                            <t t-else="">Este baralho não tem vendedor associado, por isso não pode ser comprado.</t>
+                        </t>
+                        <t t-elif="not deck.marketplace_seller_is_premium()">
+                            <t t-if="is_en">Sales are suspended because the creator is not premium.</t>
+                            <t t-else="">Vendas suspensas: o criador não está premium.</t>
+                        </t>
+                        <t t-else="">
+                            <t t-if="is_en">Sales of this deck are temporarily suspended.</t>
+                            <t t-else="">As vendas deste baralho estão temporariamente suspensas.</t>
+                        </t>
+                    </div>
+                </t>
+                <t t-else="">
+                    <div class="alert alert-warning">
+                        <i class="fa fa-lock"></i>
+                        <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                        <t t-if="user._is_public()">
+                            <t t-if="is_en">Please register to access this deck</t>
+                            <t t-else="">Regista-te para aceder a este baralho</t>
+                        </t>
+                        <t t-else="">
+                            <t t-if="is_en">Upgrade your subscription to access this deck</t>
+                            <t t-else="">Faz upgrade da subscrição para aceder a este baralho</t>
+                        </t>
+                    </div>
+                </t>
+            </xpath>
+            <xpath expr="//div[contains(@class,'card-footer')]//a[@href='/subscription' and contains(@class,'btn-warning')]" position="replace">
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                <t t-if="deck.marketplace_credits_available and deck.marketplace_credits_sellable() and deck.creator_user_id.id != user.id and not user.has_group('base.group_system') and not deck.marketplace_user_owns(user)">
+                    <a t-att-href="('/web/login?redirect=/deck/%s/buy-credits' % deck.id) if user._is_public() else ('/deck/%s/buy-credits' % deck.id)"
+                       class="btn btn-dark btn-lg">
+                        <i class="fa fa-shopping-cart me-1"></i>
+                        <t t-if="is_en" t-esc="'Buy for %s credits' % deck.marketplace_credits_price()"/>
+                        <t t-else="" t-esc="'Comprar por %s créditos' % deck.marketplace_credits_price()"/>
+                    </a>
+                </t>
+                <t t-elif="not deck.marketplace_credits_available">
+                    <a href="/subscription" class="btn btn-warning btn-lg">
+                        <i class="fa fa-arrow-up"></i>
+                        <t t-if="is_en">Upgrade Plan</t>
+                        <t t-else="">Upgrade do plano</t>
+                    </a>
+                </t>
+            </xpath>
+        </template>
+
         <!-- Buy confirmation page -->
         <template id="buy_credits_page" name="Buy Deck with Credits">
             <t t-call="website.layout">

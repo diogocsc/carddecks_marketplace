@@ -348,6 +348,8 @@ class CardDeckDeckMarketplace(models.Model):
     def can_user_play(self, user=None):
         self.ensure_one()
         user = user or self.env.user
+        if self.is_deck_owner(user):
+            return True
         # Free/try-out decks should remain playable when access is granted.
         # Only enforce approval gating for premium decks.
         if getattr(self, "deck_type", None) in ("free", "try_out"):

@@ -470,7 +470,7 @@
         <template id="deck_edit_sale_note" inherit_id="carddecks_game_premium.deck_edit_page" priority="30">
             <xpath expr="//div[hasclass('form-text') and contains(.,'does not enforce payment')]" position="replace">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
-                <div class="form-text">
+                <div class="form-text" t-if="is_premium or (deck and deck.marketplace_is_for_sale())">
                     <t t-if="is_en">To sell, use "Sell this deck for credits"
                         below: ticking "Put on sale" automatically sets the
                         listing status to "For Sale", and unticking restores

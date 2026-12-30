@@ -16,7 +16,7 @@
                     </t>
                 </div>
                 <t t-if="user._is_public() and deck.marketplace_credits_sellable()">
-                    <a t-att-href="'/web/login?redirect=/deck/%s/buy-credits' % deck.id"
+                    <a t-att-href="'/credits?next=/deck/%s/buy-credits' % deck.id"
                        class="btn btn-dark w-100 mb-2">
                         <i class="fa fa-shopping-cart me-1"></i>
                         <t t-if="is_en" t-esc="'Buy for %s credits' % deck.marketplace_credits_price()"/>
@@ -149,7 +149,7 @@
             <xpath expr="//div[contains(@class,'card-footer')]//a[@href='/subscription' and contains(@class,'btn-warning')]" position="replace">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <t t-if="deck.marketplace_credits_available and deck.marketplace_credits_sellable() and deck.creator_user_id.id != user.id and not user.has_group('base.group_system') and not deck.marketplace_user_owns(user)">
-                    <a t-att-href="('/web/login?redirect=/deck/%s/buy-credits' % deck.id) if user._is_public() else ('/deck/%s/buy-credits' % deck.id)"
+                    <a t-att-href="('/credits?next=/deck/%s/buy-credits' % deck.id) if user._is_public() else ('/deck/%s/buy-credits' % deck.id)"
                        class="btn btn-dark btn-lg">
                         <i class="fa fa-shopping-cart me-1"></i>
                         <t t-if="is_en" t-esc="'Buy for %s credits' % deck.marketplace_credits_price()"/>

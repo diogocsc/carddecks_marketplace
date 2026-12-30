@@ -83,7 +83,7 @@ class MarketplaceCreditsController(http.Controller):
             user = request.env.user
             if user._is_public():
                 return request.redirect(
-                    "/web/login?redirect=/deck/%d/buy-credits" % deck_id)
+                    "/credits?next=/deck/%d/buy-credits" % deck_id)
             if deck.creator_user_id.id == user.id or \
                     user.has_group("base.group_system") or \
                     deck.marketplace_user_owns(user):

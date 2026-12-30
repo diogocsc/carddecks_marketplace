@@ -15,7 +15,7 @@
                         </small>
                     </t>
                 </div>
-                <t t-if="user._is_public()">
+                <t t-if="user._is_public() and deck.marketplace_credits_sellable()">
                     <a t-att-href="'/web/login?redirect=/deck/%s/buy-credits' % deck.id"
                        class="btn btn-dark w-100 mb-2">
                         <i class="fa fa-shopping-cart me-1"></i>
@@ -46,8 +46,18 @@
                 </t>
                 <t t-else="">
                     <div class="small text-muted mb-2">
-                        <t t-if="is_en">Sales temporarily suspended.</t>
-                        <t t-else="">Vendas temporariamente suspensas.</t>
+                        <t t-if="not deck.creator_user_id">
+                            <t t-if="is_en">No seller is associated with this deck.</t>
+                            <t t-else="">Este baralho não tem vendedor associado.</t>
+                        </t>
+                        <t t-elif="not deck.marketplace_seller_is_premium()">
+                            <t t-if="is_en">Sales are suspended because the creator is not premium.</t>
+                            <t t-else="">Vendas suspensas: o criador não está premium.</t>
+                        </t>
+                        <t t-else="">
+                            <t t-if="is_en">Sales temporarily suspended.</t>
+                            <t t-else="">Vendas temporariamente suspensas.</t>
+                        </t>
                     </div>
                 </t>
             </t>
@@ -137,9 +147,27 @@
                                 </p>
                                 <t t-if="not sellable">
                                     <div class="alert alert-warning">
-                                        <t t-if="is_en">Sales of this deck are temporarily suspended.</t>
-                                        <t t-else="">As vendas deste baralho estão temporariamente suspensas.</t>
+                                        <t t-if="not_sellable_reason == 'missing_seller'">
+                                            <t t-if="is_en">This deck has no seller associated, so it cannot be bought. Please contact the platform.</t>
+                                            <t t-else="">Este baralho não tem vendedor associado, por isso não pode ser comprado. Contacta a plataforma.</t>
+                                        </t>
+                                        <t t-elif="not_sellable_reason == 'invalid_price'">
+                                            <t t-if="is_en">This deck has no valid credits price.</t>
+                                            <t t-else="">Este baralho não tem um preço válido em créditos.</t>
+                                        </t>
+                                        <t t-elif="not_sellable_reason == 'seller_not_premium'">
+                                            <t t-if="is_en">Sales are suspended because the creator is not premium right now. Existing buyers keep access.</t>
+                                            <t t-else="">As vendas estão suspensas porque o criador não está premium neste momento. Quem já comprou mantém o acesso.</t>
+                                        </t>
+                                        <t t-else="">
+                                            <t t-if="is_en">This deck is not currently listed for sale.</t>
+                                            <t t-else="">Este baralho não está atualmente à venda.</t>
+                                        </t>
                                     </div>
+                                    <a href="/decks" class="btn btn-primary w-100 mb-2">
+                                        <t t-if="is_en">Browse other decks</t>
+                                        <t t-else="">Ver outros baralhos</t>
+                                    </a>
                                 </t>
                                 <t t-elif="missing">
                                     <div class="alert alert-warning">

@@ -244,6 +244,10 @@ class CardDeckDeckMarketplace(models.Model):
         self.ensure_one()
         if not self.creator_user_id:
             return False
+        # Legacy/platform decks are created by OdooBot/admin: the
+        # platform itself may sell them without a premium subscription.
+        if self.creator_user_id.has_group("base.group_system"):
+            return True
         try:
             plan = self.env["user.subscription"].sudo(
             ).get_effective_plan_type(self.creator_user_id.id)

@@ -114,6 +114,13 @@ class MarketplaceCreditsController(http.Controller):
             "missing": max(price - balance, 0),
             "sellable": bool(price > 0 and deck.creator_user_id
                              and deck.marketplace_credits_sellable()),
+            "not_sellable_reason": (
+                "missing_seller" if not deck.creator_user_id else
+                "invalid_price" if price <= 0 else
+                "seller_not_premium"
+                if not deck.marketplace_seller_is_premium() else
+                "not_listed"
+                if not deck.marketplace_credits_available else ""),
             "is_premium": self._plan_type(user) == "premium",
             "error": error,
             "is_en": self._is_en(),

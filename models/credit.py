@@ -77,6 +77,25 @@ class CreditAccount(models.Model):
             account.last_allowance_date = today
 
 
+class ResUsersCredits(models.Model):
+    _inherit = 'res.users'
+
+    def marketplace_credit_balance(self):
+        """Current credit balance (0 without account; never creates one,
+        so it is safe to call from the site header on every page)."""
+        self.ensure_one()
+        if self._is_public():
+            return 0
+        account = self.env['carddecks.ai.credit.account'].sudo().search(
+            [('user_id', '=', self.id)], limit=1)
+        return account.balance if account else 0
+
+    def marketplace_credit_balance_formatted(self, is_en=False):
+        balance = self.marketplace_credit_balance()
+        formatted = '{:,}'.format(balance)
+        return formatted if is_en else formatted.replace(',', '.')
+
+
 class CreditMove(models.Model):
     _name = 'carddecks.ai.credit.move'
     _description = 'Credit movement'

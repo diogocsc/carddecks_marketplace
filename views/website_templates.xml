@@ -62,6 +62,38 @@
             </t>
         </template>
 
+        <!-- Credit balance always visible next to the user name in the
+             header (desktop); on mobile it lives in the user dropdown.
+             Visitors see no chip. -->
+        <template id="header_credits_chip" inherit_id="portal.user_dropdown" priority="32">
+            <xpath expr="//li[hasclass('dropdown')]" position="before">
+                <t t-if="not user_id._is_public()">
+                    <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                    <li class="nav-item d-none d-lg-flex align-items-center me-2">
+                        <a href="/credits"
+                           class="badge rounded-pill border text-decoration-none px-2 py-1"
+                           t-att-title="'Your credits — buy or exchange' if is_en else 'Os teus créditos — comprar ou trocar'">
+                            <i class="fa fa-coins me-1"/>
+                            <span t-esc="user_id.marketplace_credit_balance_formatted(is_en)"/>
+                            <span t-if="is_en"> credits</span>
+                            <span t-else=""> créditos</span>
+                        </a>
+                    </li>
+                </t>
+            </xpath>
+            <xpath expr="//div[@class='dropdown-divider']" position="before">
+                <t t-if="not user_id._is_public()">
+                    <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                    <a href="/credits" role="menuitem" class="dropdown-item ps-3 d-lg-none">
+                        <i class="fa fa-fw fa-coins me-1 small text-muted"/>
+                        <span t-esc="user_id.marketplace_credit_balance_formatted(is_en)"/>
+                        <span t-if="is_en"> credits</span>
+                        <span t-else=""> créditos</span>
+                    </a>
+                </t>
+            </xpath>
+        </template>
+
         <!-- Portal dropdown entry hidden while Stripe Connect is deferred.
              Template kept (rendering nothing) so existing databases update
              cleanly; /seller/onboard route and Connect code remain intact. -->

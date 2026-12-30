@@ -93,6 +93,15 @@ class CardDeckDeckMarketplace(models.Model):
         explicit = vals.get("listing_status")
         previous = (False if creating
                     else self.marketplace_previous_listing_status)
+        if explicit == "for_sale" and not on_sale:
+            # Editor listing status alone must not leave a priced
+            # credits deck in Free mode: activate the credits sale.
+            price_credits = vals.get(
+                "marketplace_price_credits",
+                False if creating else self.marketplace_price_credits)
+            if price_credits:
+                vals["marketplace_for_sale_credits"] = True
+                on_sale = True
         if on_sale:
             # Remember where to go back to: an explicit non-sale status
             # in the same write wins, then the stored previous status,
@@ -235,6 +244,20 @@ class CardDeckDeckMarketplace(models.Model):
                     "mantém o acesso.")
         return super().unlink()
 
+    def marketplace_is_for_sale(self):
+        """Sale state wins over deck_type/listing plan.
+
+        Any explicit sale signal counts, even when the deck is not
+        currently sellable (missing price, not public/approved, or
+        seller premium expired): non-buyers must not fall back to
+        Free/Try Out/Premium access or PDF download.
+        """
+        self.ensure_one()
+        return bool(
+            getattr(self, "listing_status", False) == "for_sale"
+            or self.marketplace_for_sale_credits
+            or self.marketplace_for_sale)
+
     def marketplace_credits_price(self):
         self.ensure_one()
         return int(self.marketplace_price_credits or 0)
@@ -291,7 +314,7 @@ class CardDeckDeckMarketplace(models.Model):
         self.ensure_one()
         user = user or self.env.user
 
-        if self.marketplace_is_available or self.marketplace_credits_available:
+        if self.marketplace_is_for_sale():
             if user._is_public():
                 return False
             if self.creator_user_id and self.creator_user_id.id == user.id:
@@ -324,10 +347,22 @@ class CardDeckDeckMarketplace(models.Model):
         # visitors (price badge visible; buying requires an account).
         marketplace_domain = [
             ("is_public", "=", True),
-            "|",
+            "|", "|", "|",
             ("marketplace_is_available", "=", True),
             ("marketplace_credits_available", "=", True),
+            ("marketplace_for_sale_credits", "=", True),
+            ("marketplace_for_sale", "=", True),
         ]
+        if "listing_status" in self._fields:
+            marketplace_domain = [
+                ("is_public", "=", True),
+                "|", "|", "|", "|",
+                ("marketplace_is_available", "=", True),
+                ("marketplace_credits_available", "=", True),
+                ("marketplace_for_sale_credits", "=", True),
+                ("marketplace_for_sale", "=", True),
+                ("listing_status", "=", "for_sale"),
+            ]
         marketplace_decks = self.search(marketplace_domain, order="play_count desc")
         decks = (decks | marketplace_decks)
 

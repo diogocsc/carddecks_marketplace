@@ -4,8 +4,8 @@
         <!-- Reusable buy CTA for a deck sold for credits.
              Expects: deck, user, is_en in context. -->
         <template id="credits_buy_cta" name="Credits buy CTA">
-            <t t-if="deck.marketplace_credits_available">
-                <div class="mb-2">
+            <t t-if="deck.marketplace_is_for_sale()">
+                <div class="mb-2" t-if="deck.marketplace_credits_price()">
                     <span class="badge bg-dark">
                         <i class="fa fa-coins me-1"></i><span t-esc="'%s %s' % (deck.marketplace_credits_price(), 'credits' if is_en else 'créditos')"/>
                     </span>
@@ -46,7 +46,11 @@
                 </t>
                 <t t-else="">
                     <div class="small text-muted mb-2">
-                        <t t-if="not deck.creator_user_id">
+                        <t t-if="not deck.marketplace_credits_price()">
+                            <t t-if="is_en">Sales are suspended until a credit price is set.</t>
+                            <t t-else="">Vendas suspensas até ser definido um preço em créditos.</t>
+                        </t>
+                        <t t-elif="not deck.creator_user_id">
                             <t t-if="is_en">No seller is associated with this deck.</t>
                             <t t-else="">Este baralho não tem vendedor associado.</t>
                         </t>
@@ -86,7 +90,7 @@
             </xpath>
             <xpath expr="//div[@class='preview-cards']" position="after">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
-                <t t-if="deck.marketplace_credits_available and not deck.marketplace_user_owns(user) and deck.creator_user_id.id != user.id and not user.has_group('base.group_system')">
+                <t t-if="deck.marketplace_is_for_sale() and not deck.marketplace_user_owns(user) and deck.creator_user_id.id != user.id and not user.has_group('base.group_system')">
                     <div class="alert alert-light border mt-3 text-center">
                         <p class="mb-2">
                             <t t-if="is_en">Liked the preview? Buy the full deck for
@@ -109,7 +113,7 @@
              PT/EN subscription_plans overrides). -->
         <template id="deck_detail_access_credits" inherit_id="subscription_plans.deck_detail_page" priority="40">
             <xpath expr="//div[contains(@class,'alert-warning')]" position="replace">
-                <t t-if="deck.marketplace_credits_available">
+                <t t-if="deck.marketplace_is_for_sale()">
                     <div class="alert alert-info">
                         <i class="fa fa-coins"></i>
                         <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
@@ -148,7 +152,7 @@
             </xpath>
             <xpath expr="//div[contains(@class,'card-footer')]//a[@href='/subscription' and contains(@class,'btn-warning')]" position="replace">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
-                <t t-if="deck.marketplace_credits_available and deck.marketplace_credits_sellable() and deck.creator_user_id.id != user.id and not user.has_group('base.group_system') and not deck.marketplace_user_owns(user)">
+                <t t-if="deck.marketplace_is_for_sale() and deck.marketplace_credits_sellable() and deck.creator_user_id.id != user.id and not user.has_group('base.group_system') and not deck.marketplace_user_owns(user)">
                     <a t-att-href="('/credits?next=/deck/%s/buy-credits' % deck.id) if user._is_public() else ('/deck/%s/buy-credits' % deck.id)"
                        class="btn btn-dark btn-lg">
                         <i class="fa fa-shopping-cart me-1"></i>
@@ -156,7 +160,7 @@
                         <t t-else="" t-esc="'Comprar por %s créditos' % deck.marketplace_credits_price()"/>
                     </a>
                 </t>
-                <t t-elif="not deck.marketplace_credits_available">
+                <t t-elif="not deck.marketplace_is_for_sale()">
                     <a href="/subscription" class="btn btn-warning btn-lg">
                         <i class="fa fa-arrow-up"></i>
                         <t t-if="is_en">Upgrade Plan</t>
@@ -315,7 +319,7 @@
                                 premium expirar, as vendas ficam suspensas e quem comprou
                                 mantém o acesso.</t>
                         </p>
-                        <t t-if="deck.marketplace_credits_available and not deck.marketplace_credits_sellable()">
+                        <t t-if="deck.marketplace_is_for_sale() and not deck.marketplace_credits_sellable()">
                             <div class="alert alert-warning">
                                 <t t-if="is_en">This deck is listed but sales are suspended
                                     (premium inactive or deck not public/approved).</t>
@@ -431,7 +435,7 @@
              only the price CTA shows. Listing grid: -->
         <template id="deck_list_hide_plan_badge" inherit_id="subscription_plans.deck_list_page" priority="30">
             <xpath expr="//div[hasclass('subscription-card')]//div[@class='mb-3']" position="attributes">
-                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+                <attribute name="t-if">not deck.marketplace_is_for_sale()</attribute>
             </xpath>
         </template>
 
@@ -440,23 +444,23 @@
             <!-- One xpath per badge: an or-predicate only matches the
                  first span in the arch, leaving Free visible. -->
             <xpath expr="//div[hasclass('card-header')]//span[contains(@class,'badge-info')]" position="attributes">
-                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+                <attribute name="t-if">not deck.marketplace_is_for_sale()</attribute>
             </xpath>
             <xpath expr="//div[hasclass('card-header')]//span[contains(@class,'badge-warning')]" position="attributes">
-                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+                <attribute name="t-if">not deck.marketplace_is_for_sale()</attribute>
             </xpath>
             <xpath expr="//div[hasclass('card-header')]//span[contains(@class,'badge-success')]" position="attributes">
-                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+                <attribute name="t-if">not deck.marketplace_is_for_sale()</attribute>
             </xpath>
             <xpath expr="//li[strong[contains(@t-esc,'deck_type')]]" position="attributes">
-                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+                <attribute name="t-if">not deck.marketplace_is_for_sale()</attribute>
             </xpath>
         </template>
 
         <!-- Deck card component: plan label in the header -->
         <template id="deck_card_hide_plan_badge" inherit_id="subscription_plans.deck_card" priority="30">
             <xpath expr="//div[hasclass('card-header')]//small" position="attributes">
-                <attribute name="t-if">not deck.marketplace_credits_available</attribute>
+                <attribute name="t-if">not deck.marketplace_is_for_sale()</attribute>
             </xpath>
         </template>
 

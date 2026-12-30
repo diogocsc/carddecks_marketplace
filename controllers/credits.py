@@ -25,9 +25,28 @@ class MarketplaceCreditsController(http.Controller):
         return isinstance(code, str) and code.startswith("en")
 
     def _balance(self, user):
-        account = request.env["carddecks.ai.credit.account"].sudo() \
-            .get_or_create(user)
-        return account.balance
+        try:
+            account = request.env["carddecks.ai.credit.account"].sudo() \
+                .get_or_create(user)
+            return int(account.balance or 0)
+        except Exception:
+            _logger.exception("Could not read credit balance for user %s",
+                              user.id)
+            return 0
+
+    def _friendly_error(self, deck_id, message=None):
+        is_en = self._is_en()
+        return request.render(
+            "carddecks_marketplace.buy_credits_error_page", {
+                "deck_id": deck_id,
+                "is_en": is_en,
+                "error": message or (
+                    "This deck cannot be bought right now. "
+                    "Please go back and try again later."
+                    if is_en else
+                    "Este baralho não pode ser comprado neste momento. "
+                    "Volta atrás e tenta outra vez mais tarde."),
+            })
 
     # ------------------------------------------------------------------
     # Buy with credits: confirmation page + confirm
@@ -43,15 +62,23 @@ class MarketplaceCreditsController(http.Controller):
             return request.redirect(
                 "/web/login?redirect=/deck/%d/buy-credits" % deck_id)
         if deck.creator_user_id.id == user.id or \
+                user.has_group("base.group_system") or \
                 deck.marketplace_user_owns(user):
+            # Creator/admin already has access; never sell them the deck.
             return request.redirect("/deck/%d/play" % deck_id)
-        return self._render_buy_page(deck)
+        try:
+            return self._render_buy_page(deck)
+        except Exception:
+            _logger.exception(
+                "Buy-credits page failed for deck %s user %s",
+                deck_id, user.id)
+            return self._friendly_error(deck_id)
 
     def _render_buy_page(self, deck, error=""):
         user = request.env.user
         price = deck.marketplace_credits_price()
         balance = self._balance(user)
-        split = request.env["carddecks_marketplace.purchase"] \
+        split = request.env["carddecks_marketplace.purchase"].sudo() \
             .credits_split(price)
         return request.render("carddecks_marketplace.buy_credits_page", {
             "deck": deck,
@@ -64,7 +91,8 @@ class MarketplaceCreditsController(http.Controller):
             "balance": balance,
             "balance_after": balance - price,
             "missing": max(price - balance, 0),
-            "sellable": deck.marketplace_credits_sellable(),
+            "sellable": bool(price > 0 and deck.creator_user_id
+                             and deck.marketplace_credits_sellable()),
             "error": error,
             "is_en": self._is_en(),
         })
@@ -76,10 +104,21 @@ class MarketplaceCreditsController(http.Controller):
         if not deck.exists():
             return request.not_found()
         try:
-            request.env["carddecks_marketplace.purchase"] \
-                .buy_with_credits(deck, request.env.user)
+            with request.env.cr.savepoint():
+                request.env["carddecks_marketplace.purchase"] \
+                    .buy_with_credits(deck, request.env.user)
         except UserError as e:
-            return self._render_buy_page(deck, error=str(e))
+            try:
+                return self._render_buy_page(deck, error=str(e))
+            except Exception:
+                _logger.exception(
+                    "Buy-credits error page failed for deck %s", deck_id)
+                return self._friendly_error(deck_id, str(e))
+        except Exception:
+            _logger.exception(
+                "Buy-credits confirm failed for deck %s user %s",
+                deck_id, request.env.user.id)
+            return self._friendly_error(deck_id)
         return request.redirect("/deck/%d/play?bought=1" % deck_id)
 
     # ------------------------------------------------------------------

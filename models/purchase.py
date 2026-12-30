@@ -99,13 +99,19 @@ class DeckPurchase(models.Model):
             raise err("Este baralho não está à venda neste momento.",
                       "This deck is not for sale right now.")
         seller = deck.creator_user_id
-        if seller and seller.id == buyer.id:
+        if not seller:
+            raise err("Este baralho não tem um vendedor associado.",
+                      "This deck has no seller associated with it.")
+        if seller.id == buyer.id or buyer.has_group("base.group_system"):
             raise err("Este baralho já é teu.", "This deck is already yours.")
         if deck.marketplace_user_owns(buyer):
             raise err("Já compraste este baralho.",
                       "You already bought this deck.")
 
         price = deck.marketplace_credits_price()
+        if price <= 0:
+            raise err("Este baralho não tem um preço válido.",
+                      "This deck does not have a valid price.")
         split = self.credits_split(price)
         commission = split["commission_credits"]
         seller_net = split["seller_credits"]

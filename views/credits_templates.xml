@@ -23,7 +23,7 @@
                         <t t-else="" t-esc="'Comprar por %s créditos' % deck.marketplace_credits_price()"/>
                     </a>
                 </t>
-                <t t-elif="deck.creator_user_id.id == user.id">
+                <t t-elif="deck.creator_user_id.id == user.id or user.has_group('base.group_system')">
                     <div class="small text-muted mb-2">
                         <t t-if="is_en">Your deck, on sale.</t>
                         <t t-else="">O teu baralho, à venda.</t>
@@ -76,7 +76,7 @@
             </xpath>
             <xpath expr="//div[@class='preview-cards']" position="after">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
-                <t t-if="deck.marketplace_credits_available and not deck.marketplace_user_owns(user) and deck.creator_user_id.id != user.id">
+                <t t-if="deck.marketplace_credits_available and not deck.marketplace_user_owns(user) and deck.creator_user_id.id != user.id and not user.has_group('base.group_system')">
                     <div class="alert alert-light border mt-3 text-center">
                         <p class="mb-2">
                             <t t-if="is_en">Liked the preview? Buy the full deck for
@@ -167,6 +167,22 @@
                                 </a>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </t>
+        </template>
+
+        <!-- Friendly buy error (never a bare 500) -->
+        <template id="buy_credits_error_page" name="Buy Deck Error">
+            <t t-call="website.layout">
+                <div id="wrap">
+                    <div class="container mt-4 mb-5" style="max-width:640px">
+                        <div class="alert alert-warning" t-esc="error"/>
+                        <a t-att-href="'/deck/%s' % deck_id"
+                           class="btn btn-outline-secondary">
+                            <t t-if="is_en">Back to deck</t>
+                            <t t-else="">Voltar ao baralho</t>
+                        </a>
                     </div>
                 </div>
             </t>

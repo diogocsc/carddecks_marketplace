@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Card Decks Marketplace",
-    "version": "16.0.1.27.0",
+    "version": "16.0.1.28.0",
     "author": "Diogo Cordeiro",
     "summary": "Sell decks for credits (phase 1) or via Stripe Connect with platform commission",
     "category": "Website",

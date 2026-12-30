@@ -238,7 +238,7 @@
                                         <t t-if="is_en">You are missing <strong t-esc="'%s credits' % missing"/>.</t>
                                         <t t-else="">Faltam-te <strong t-esc="'%s créditos' % missing"/>.</t>
                                     </div>
-                                    <a t-att-href="'/ai/credits?next=/deck/%s/buy-credits' % deck.id" class="btn btn-primary btn-lg w-100 mb-2">
+                                    <a t-att-href="'/credits?next=/deck/%s/buy-credits' % deck.id" class="btn btn-primary btn-lg w-100 mb-2">
                                         <i class="fa fa-coins me-1"></i>
                                         <t t-if="is_en">Buy credits</t>
                                         <t t-else="">Comprar créditos</t>
@@ -498,7 +498,7 @@
         </template>
 
         <!-- Premium exchange box on the AI credits page -->
-        <template id="credits_page_exchange" inherit_id="carddecks_ai.credits_page" priority="30">
+        <template id="credits_page_exchange" inherit_id="carddecks_marketplace.credits_page" priority="30">
             <xpath expr="//div[hasclass('row') and hasclass('g-3')]" position="after">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <div t-if="not is_visitor" class="card p-3 mt-4" style="height:auto;min-height:0">
@@ -584,7 +584,7 @@
                                 </button>
                             </div>
                         </form>
-                        <a href="/ai/credits" class="btn btn-outline-secondary mt-3">
+                        <a href="/credits" class="btn btn-outline-secondary mt-3">
                             <t t-if="is_en">Back to credits</t>
                             <t t-else="">Voltar aos créditos</t>
                         </a>

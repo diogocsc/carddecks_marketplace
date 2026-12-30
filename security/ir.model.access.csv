@@ -9,3 +9,7 @@ access_marketplace_entitlement_portal,marketplace entitlement portal,model_cardd
 access_marketplace_purchase_admin,marketplace purchase admin,model_carddecks_marketplace_purchase,base.group_system,1,1,1,1
 access_marketplace_entitlement_admin,marketplace entitlement admin,model_carddecks_marketplace_entitlement,base.group_system,1,1,1,1
 access_marketplace_seller_admin,marketplace seller admin,model_carddecks_marketplace_seller,base.group_system,1,1,1,1
+access_ai_credit_account_user,ai credit account user,model_carddecks_ai_credit_account,base.group_user,1,0,0,0
+access_ai_credit_move_user,ai credit move user,model_carddecks_ai_credit_move,base.group_user,1,0,0,0
+access_ai_credit_account_admin,ai credit account admin,model_carddecks_ai_credit_account,base.group_system,1,1,1,1
+access_ai_credit_move_admin,ai credit move admin,model_carddecks_ai_credit_move,base.group_system,1,1,1,1

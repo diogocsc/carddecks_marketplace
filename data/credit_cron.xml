@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cron_monthly_allowance" model="ir.cron">
+        <field name="name">Credits: monthly premium allowance</field>
+        <field name="model_id" ref="model_carddecks_ai_credit_account"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_monthly_allowance()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="numbercall">-1</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

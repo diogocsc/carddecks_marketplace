@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+    <template id="credits_page" name="Credits">
+        <t t-call="website.layout">
+            <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+            <div class="container my-5 credits-page" style="max-width:640px">
+                <!-- game_styles.css sets .card{width:400px;height:500px} globally; undo here -->
+                <style>.credits-page .card{height:auto!important;width:auto!important;min-height:0!important;max-width:none!important}</style>
+                <h1><t t-if="is_en">Credits</t><t t-else="">Créditos</t></h1>
+                <p t-if="not is_visitor">
+                    <t t-if="is_en">Balance:</t><t t-else="">Saldo:</t>
+                    <strong t-esc="'%s %s' % (balance, 'credits' if is_en else 'créditos')"/>
+                </p>
+                <div t-if="message" class="alert alert-success" t-esc="message"/>
+                <p class="text-muted">
+                    <t t-if="is_en">Premium includes 1,000 credits/month, topped up at the start of each month. Credits also buy decks in the marketplace and can be exchanged for premium below.</t>
+                    <t t-else="">O premium inclui 1000 créditos/mês, repostos no início de cada mês. Os créditos também compram baralhos no marketplace e podem ser trocados por premium abaixo.</t>
+                </p>
+                <!-- Compact pack rows (marketplace exchange box hooks after this row) -->
+                <div class="row g-3 align-items-start">
+                    <div class="col-12">
+                        <div t-att-class="'card px-3 py-2 d-flex flex-row justify-content-between align-items-center' + (' border-primary border-2' if selected_pack == '500' else '')" style="height:auto;width:auto;min-height:0;max-width:none">
+                            <div>
+                                <strong>500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
+                                <span class="text-muted ms-2"><t t-if="is_en">€4.99</t><t t-else="">4,99 €</t></span>
+                            </div>
+                            <form t-if="not is_visitor" method="post" action="/credits/buy/500" class="mb-0">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <input type="hidden" name="next" t-att-value="next_url"/>
+                                <button class="btn btn-primary btn-sm"><t t-if="is_en">Buy</t><t t-else="">Comprar</t></button>
+                            </form>
+                            <a t-if="is_visitor" t-att-href="'/credits?pack=500' + (('&amp;next=' + next_url) if next_url else '') + '#create-account'" class="btn btn-primary btn-sm"><t t-if="is_en">Choose</t><t t-else="">Escolher</t></a>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div t-att-class="'card px-3 py-2 d-flex flex-row justify-content-between align-items-center' + (' border-primary border-2' if selected_pack == '1500' else '')" style="height:auto;width:auto;min-height:0;max-width:none">
+                            <div>
+                                <strong>1500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
+                                <span class="text-muted ms-2"><t t-if="is_en">€11.99</t><t t-else="">11,99 €</t></span>
+                            </div>
+                            <form t-if="not is_visitor" method="post" action="/credits/buy/1500" class="mb-0">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <input type="hidden" name="next" t-att-value="next_url"/>
+                                <button class="btn btn-primary btn-sm"><t t-if="is_en">Buy</t><t t-else="">Comprar</t></button>
+                            </form>
+                            <a t-if="is_visitor" t-att-href="'/credits?pack=1500' + (('&amp;next=' + next_url) if next_url else '') + '#create-account'" class="btn btn-primary btn-sm"><t t-if="is_en">Choose</t><t t-else="">Escolher</t></a>
+                        </div>
+                    </div>
+                </div>
+                <div t-if="is_visitor" id="create-account" class="card p-4 mt-4" style="height:auto;width:auto;min-height:0;max-width:none">
+                    <h2 class="h4"><t t-if="is_en">Create your account to buy credits</t><t t-else="">Cria a tua conta para comprar créditos</t></h2>
+                    <p class="text-muted">
+                        <t t-if="selected_pack"><t t-if="is_en">Selected pack:</t><t t-else="">Pack selecionado:</t> <strong t-esc="selected_pack"/> <t t-if="is_en">credits. After signing up you return here to complete the purchase.</t><t t-else="">créditos. Depois do registo voltas aqui para concluir a compra.</t></t>
+                        <t t-else=""><t t-if="is_en">Choose a pack above, create your account, and return here to complete the purchase.</t><t t-else="">Escolhe um pack acima, cria a tua conta e volta aqui para concluir a compra.</t></t>
+                    </p>
+                    <form method="post" action="/web/signup" class="oe_signup_form">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="redirect" t-att-value="redirect_url"/>
+                        <div class="mb-3"><label class="form-label" for="credits_signup_name"><t t-if="is_en">Name</t><t t-else="">Nome</t></label>
+                        <input id="credits_signup_name" name="name" required="required" class="form-control" autocomplete="name"/></div>
+                        <div class="mb-3"><label class="form-label" for="credits_signup_login">Email</label>
+                        <input id="credits_signup_login" name="login" type="email" required="required" class="form-control" autocomplete="email"/></div>
+                        <div class="mb-3"><label class="form-label" for="credits_signup_password"><t t-if="is_en">Password</t><t t-else="">Palavra-passe</t></label>
+                        <input id="credits_signup_password" name="password" type="password" required="required" class="form-control" autocomplete="new-password"/></div>
+                        <div class="mb-3"><label class="form-label" for="credits_signup_confirm"><t t-if="is_en">Confirm password</t><t t-else="">Confirmar palavra-passe</t></label>
+                        <input id="credits_signup_confirm" name="confirm_password" type="password" required="required" class="form-control" autocomplete="new-password"/></div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="credits_rgpd_accept" name="rgpd_accept" value="1" required="required"/>
+                            <label class="form-check-label" for="credits_rgpd_accept">
+                                <t t-if="is_en">I accept the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</t>
+                                <t t-else="">Aceito os <a href="/terms" target="_blank">Termos</a> e a <a href="/privacy" target="_blank">Política de Privacidade</a>.</t>
+                            </label>
+                        </div>
+                        <div t-if="recaptcha_site_key" class="g-recaptcha mb-3" t-att-data-sitekey="recaptcha_site_key"/>
+                        <script t-if="recaptcha_site_key" src="https://www.google.com/recaptcha/api.js" async="async" defer="defer"/>
+                        <button type="submit" class="btn btn-primary"><t t-if="is_en">Create account and continue</t><t t-else="">Criar conta e continuar</t></button>
+                    </form>
+                    <hr/>
+                    <h3 class="h5"><t t-if="is_en">Already have an account?</t><t t-else="">Já tens conta?</t></h3>
+                    <form method="post" action="/web/login">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="redirect" t-att-value="redirect_url"/>
+                        <div class="mb-3"><label class="form-label" for="credits_login_login">Email</label>
+                        <input id="credits_login_login" name="login" type="email" required="required" class="form-control" autocomplete="email"/></div>
+                        <div class="mb-3"><label class="form-label" for="credits_login_password"><t t-if="is_en">Password</t><t t-else="">Palavra-passe</t></label>
+                        <input id="credits_login_password" name="password" type="password" required="required" class="form-control" autocomplete="current-password"/></div>
+                        <button type="submit" class="btn btn-outline-primary"><t t-if="is_en">Sign in and continue</t><t t-else="">Entrar e continuar</t></button>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    </data>
+</odoo>

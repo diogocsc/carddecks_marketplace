@@ -41,6 +41,30 @@
             <field name="domain_force">[(1, '=', 1)]</field>
             <field name="groups" eval="[(4, ref('base.group_system'))]"/>
         </record>
+    <record id="rule_ai_credit_account_own" model="ir.rule">
+        <field name="name">AI credit account: own only</field>
+        <field name="model_id" ref="model_carddecks_ai_credit_account"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="rule_ai_credit_account_admin" model="ir.rule">
+        <field name="name">AI credit account: admin all</field>
+        <field name="model_id" ref="model_carddecks_ai_credit_account"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+    <record id="rule_ai_credit_move_own" model="ir.rule">
+        <field name="name">AI credit move: own only</field>
+        <field name="model_id" ref="model_carddecks_ai_credit_move"/>
+        <field name="domain_force">[('account_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="rule_ai_credit_move_admin" model="ir.rule">
+        <field name="name">AI credit move: admin all</field>
+        <field name="model_id" ref="model_carddecks_ai_credit_move"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('base.group_system'))]"/>
+    </record>
     </data>
 </odoo>
 

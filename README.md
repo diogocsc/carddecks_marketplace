@@ -1,8 +1,17 @@
 # carddecks_marketplace
 
-Sell decks on Relational Games. Phase 1 (29 Dec 2026): sale for AI
-credits. The older euro/Stripe Connect path remains in the code but is
+Sell decks on Relational Games. Phase 1 (29 Dec 2026): sale for platform credits. The older euro/Stripe Connect path remains in the code but is
 not the focus.
+
+## Credits (owned here since 16.0.1.23.0)
+Account/balance/moves (historical model names
+`carddecks.ai.credit.*`, tables unchanged), Stripe packs
+500/€4.99 and 1500/€11.99, `/credits` page with visitor signup
+(legacy `/ai/credits*` routes kept), premium 1,000/month allowance
+cron, backend Marketplace > Credit Accounts. carddecks_ai depends
+on this module and debits the same balance for generation.
+Upgrade sequence (staging, then production):
+`./upgrade_module.sh carddecks_marketplace carddecks_ai`
 
 ## Phase 1 rules
 
@@ -15,7 +24,7 @@ not the focus.
   buyers (plus owner/admin) afterwards; the 3-card preview stays public.
 - Premium users buy with the credits they already have.
 - 700 credits = 1 month of premium, max 3 months per exchange
-  (`/ai/credits` exchange box).
+  (`/credits` exchange box).
 - If the creator's premium expires, sales are suspended; existing
   buyers keep access.
 - Ticking "Put on sale" (credits or euros, website or backend)
@@ -41,16 +50,16 @@ staging:
    public + approved.
 2. Create a second test account (different email) in staging, or use
    an existing non-owner account. Give it credits in the backend:
-   Card Decks AI > AI Credit Accounts > set Balance (e.g. 1000).
+   Marketplace > Credit Accounts > set Balance (e.g. 1000).
 3. As the buyer: `/decks` shows the price badge and "Buy for N
    credits" (no Free badge); deck page shows the same plus the
    preview-end buy box. Confirm on `/deck/<id>/buy-credits`.
 4. Check: buyer balance debited N, seller credited 80% of N
-   (Card Decks AI > AI Credit Accounts, moves with reasons
+   (Marketplace > Credit Accounts, moves with reasons
    `marketplace_buy:<deck_id>` / `marketplace_sale:<deck_id>`),
    purchase in Marketplace > Purchases, buyer can play/listen, deck
    appears under My Decks > Purchased and `/my/purchased`, seller
    receives the sale email.
 5. Also check insufficient balance (balance < price shows the
-   shortfall and links to `/ai/credits`) and signed-out view (price
+   shortfall and links to `/credits`) and signed-out view (price
    visible, buy redirects to login and back).

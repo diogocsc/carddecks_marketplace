@@ -2,4 +2,4 @@
 
 from . import main
 from . import credits
-
+from . import credit_packs

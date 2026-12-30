@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Card Decks Marketplace",
-    "version": "16.0.1.22.0",
+    "version": "16.0.1.23.0",
     "author": "Diogo Cordeiro",
     "summary": "Sell decks for credits (phase 1) or via Stripe Connect with platform commission",
     "category": "Website",
@@ -11,12 +11,13 @@
         "carddecks",
         "carddecks_game",
         "subscription_plans",
-        "carddecks_ai",
     ],
     "data": [
         "security/ir.model.access.csv",
         "security/rules.xml",
         "views/website_templates.xml",
+        "views/credit_templates.xml",
+        "data/credit_cron.xml",
         "views/credits_templates.xml",
         "views/marketplace_views.xml",
     ],

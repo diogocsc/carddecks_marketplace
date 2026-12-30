@@ -128,6 +128,19 @@
             <field name="domain">['|',('marketplace_for_sale_credits','=',True),('marketplace_for_sale','=',True)]</field>
         </record>
 
+        <record id="view_ai_credit_account_tree" model="ir.ui.view">
+            <field name="name">carddecks.ai.credit.account.tree</field>
+            <field name="model">carddecks.ai.credit.account</field>
+            <field name="arch" type="xml">
+                <tree><field name="user_id"/><field name="balance"/>
+                <field name="monthly_allowance"/><field name="last_allowance_date"/></tree>
+            </field>
+        </record>
+        <record id="action_ai_credit_account" model="ir.actions.act_window">
+            <field name="name">Credit Accounts</field>
+            <field name="res_model">carddecks.ai.credit.account</field>
+            <field name="view_mode">tree,form</field>
+        </record>
         <menuitem id="menu_marketplace_root" name="Marketplace"
                   groups="base.group_system" sequence="90"/>
         <menuitem id="menu_marketplace_purchases" name="Purchases"
@@ -139,5 +152,9 @@
         <menuitem id="menu_marketplace_decks_for_sale" name="Decks for Sale"
                   parent="menu_marketplace_root"
                   action="action_marketplace_decks_for_sale" sequence="30"/>
+        <menuitem id="menu_ai_credit_account" name="Credit Accounts"
+                  parent="menu_marketplace_root"
+                  action="action_ai_credit_account" sequence="40"
+                  groups="base.group_system"/>
     </data>
 </odoo>

@@ -294,7 +294,7 @@
         <!-- Sell box in the deck editor (premium creators) -->
         <template id="deck_edit_sell_credits" inherit_id="carddecks_game_premium.deck_edit_page" priority="30">
             <xpath expr="//form[contains(@class,'deck-editor-form')]" position="after">
-                <t t-if="mode == 'edit' and deck">
+                <t t-if="mode == 'edit' and deck and (is_premium or deck.marketplace_is_for_sale())">
                     <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                     <div class="deck-editor-surface mt-4">
                         <h2 class="h5">

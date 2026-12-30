@@ -71,6 +71,9 @@ class CardDeckDeckMarketplace(models.Model):
         is_public = vals.get("is_public", getattr(self, "is_public", False))
         deck_type = vals.get("deck_type", getattr(self, "deck_type", False))
         if not is_public:
+            creator = getattr(self, "creator_user_id", False) or self.env.user
+            if hasattr(self, "_creator_is_free") and self._creator_is_free(creator):
+                return "unlisted"
             return "private"
         if deck_type == "premium":
             return "listed_premium"
@@ -91,6 +94,12 @@ class CardDeckDeckMarketplace(models.Model):
                          False if creating else self.marketplace_for_sale)
         on_sale = bool(credits or euros)
         explicit = vals.get("listing_status")
+        # A Free creator (e.g. premium expired) can only go back to
+        # Listed (Free)/Unlisted when a sale is withdrawn.
+        creator = self.creator_user_id if not creating else self.env.user
+        creator_is_free = (
+            hasattr(self, "_creator_is_free")
+            and self._creator_is_free(creator))
         previous = (False if creating
                     else self.marketplace_previous_listing_status)
         if explicit == "for_sale" and not on_sale:
@@ -112,15 +121,26 @@ class CardDeckDeckMarketplace(models.Model):
                 current = False if creating else self.listing_status
                 previous = (current if current and current != "for_sale"
                             else self._marketplace_fallback_listing_status(vals))
+            if creator_is_free and previous not in (
+                    "listed_free", "unlisted"):
+                previous = self._marketplace_fallback_listing_status(vals)
+                if previous not in ("listed_free", "unlisted"):
+                    previous = "unlisted"
             vals["marketplace_previous_listing_status"] = previous
             vals["listing_status"] = "for_sale"
         elif was_on_sale:
             # Last sale box unticked: restore previous status (an
             # explicit non-sale status in the same write wins).
-            vals["listing_status"] = (
+            restored = (
                 explicit if explicit and explicit != "for_sale"
                 else previous
                 or self._marketplace_fallback_listing_status(vals))
+            if creator_is_free and restored not in (
+                    "listed_free", "unlisted"):
+                restored = self._marketplace_fallback_listing_status(vals)
+                if restored not in ("listed_free", "unlisted"):
+                    restored = "unlisted"
+            vals["listing_status"] = restored
             vals["marketplace_previous_listing_status"] = False
         return vals
 

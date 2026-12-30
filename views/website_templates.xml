@@ -66,7 +66,10 @@
              header (desktop); on mobile it lives in the user dropdown.
              Visitors see no chip. -->
         <template id="header_credits_chip" inherit_id="portal.user_dropdown" priority="32">
-            <xpath expr="//li[hasclass('dropdown')]" position="before">
+            <!-- portal.user_dropdown's <li> has only t-attf-class (dynamic
+                 _item_class), no static class: hasclass('dropdown') never
+                 matches. Anchor on its t-if instead. -->
+            <xpath expr="//li[@t-if='is_connected']" position="before">
                 <t t-if="not user_id._is_public()">
                     <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                     <li class="nav-item d-none d-lg-flex align-items-center me-2">
@@ -84,7 +87,7 @@
             <xpath expr="//div[@class='dropdown-divider']" position="before">
                 <t t-if="not user_id._is_public()">
                     <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
-                    <a href="/credits" role="menuitem" class="dropdown-item ps-3 d-lg-none">
+                    <a href="/credits" role="menuitem" class="dropdown-item ps-3">
                         <i class="fa fa-fw fa-coins me-1 small text-muted"/>
                         <span t-esc="user_id.marketplace_credit_balance_formatted(is_en)"/>
                         <span t-if="is_en"> credits</span>

@@ -188,8 +188,8 @@
                                         <strong t-esc="'%s %s' % (price, 'credits' if is_en else 'créditos')"/>
                                     </li>
                                     <li>
-                                        <t t-if="is_en"><span t-esc="'The creator receives %s credits (%g%%); %s credits (%g%%) stay with the platform.' % (seller_credits, seller_percent, commission_credits, commission_percent)"/></t>
-                                        <t t-else=""><span t-esc="'O criador recebe %s créditos (%g%%); %s créditos (%g%%) ficam para a plataforma.' % (seller_credits, seller_percent, commission_credits, commission_percent)"/></t>
+                                        <t t-if="is_en"><span t-esc="'The creator receives ' + str(seller_credits) + ' credits (' + ('%g' % seller_percent) + '%); ' + str(commission_credits) + ' credits (' + ('%g' % commission_percent) + '%) stay with the platform.'"/></t>
+                                        <t t-else=""><span t-esc="'O criador recebe ' + str(seller_credits) + ' créditos (' + ('%g' % seller_percent) + '%); ' + str(commission_credits) + ' créditos (' + ('%g' % commission_percent) + '%) ficam para a plataforma.'"/></t>
                                     </li>
                                     <li>
                                         <t t-if="is_en">Your balance:</t><t t-else="">O teu saldo:</t>

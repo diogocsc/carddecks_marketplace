@@ -151,6 +151,13 @@
                                         <t t-if="is_en">Buy credits</t>
                                         <t t-else="">Comprar créditos</t>
                                     </a>
+                                    <t t-if="not is_premium">
+                                        <a href="/subscription" class="btn btn-outline-primary w-100 mb-2">
+                                            <i class="fa fa-crown me-1"></i>
+                                            <t t-if="is_en">Or go premium (includes 1,000 credits/month)</t>
+                                            <t t-else="">Ou torna-te premium (inclui 1.000 créditos/mês)</t>
+                                        </a>
+                                    </t>
                                 </t>
                                 <t t-else="">
                                     <form t-att-action="'/deck/%s/buy-credits/confirm' % deck.id" method="post">

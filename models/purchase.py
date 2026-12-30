@@ -117,8 +117,15 @@ class DeckPurchase(models.Model):
         seller_net = split["seller_credits"]
 
         Account = self.env["carddecks.ai.credit.account"].sudo()
-        buyer_account = Account.get_or_create(buyer)
-        if buyer_account.balance < price:
+        try:
+            buyer_account = Account.get_or_create(buyer)
+        except Exception:
+            _logger.exception("Credit account failed for buyer %s", buyer.id)
+            raise err("Não foi possível aceder à tua conta de créditos. "
+                      "Compra um pack de créditos e tenta outra vez.",
+                      "Could not access your credit account. "
+                      "Buy a credit pack and try again.")
+        if (buyer_account.balance or 0) < price:
             raise err(
                 "Créditos insuficientes (saldo %d, precisas de %d). "
                 "Compra um pack de créditos e tenta outra vez."

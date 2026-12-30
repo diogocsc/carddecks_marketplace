@@ -34,19 +34,39 @@ class MarketplaceCreditsController(http.Controller):
                               user.id)
             return 0
 
+    def _render(self, template, values):
+        # request.render() is lazy in Odoo: QWeb errors only surface
+        # when the response is flattened, AFTER the controller returns,
+        # so a plain try/except around request.render() cannot catch
+        # them and the user gets a bare 500. Force rendering here.
+        response = request.render(template, values)
+        response.render()
+        return response
+
+    def _plan_type(self, user):
+        try:
+            return request.env["user.subscription"].sudo() \
+                .get_effective_plan_type(user.id) or "free"
+        except Exception:
+            _logger.exception("Could not read plan for user %s", user.id)
+            return "free"
+
     def _friendly_error(self, deck_id, message=None):
         is_en = self._is_en()
-        return request.render(
-            "carddecks_marketplace.buy_credits_error_page", {
-                "deck_id": deck_id,
-                "is_en": is_en,
-                "error": message or (
-                    "This deck cannot be bought right now. "
-                    "Please go back and try again later."
-                    if is_en else
-                    "Este baralho não pode ser comprado neste momento. "
-                    "Volta atrás e tenta outra vez mais tarde."),
-            })
+        text = message or (
+            "This deck cannot be bought right now. "
+            "Please go back and try again later."
+            if is_en else
+            "Este baralho não pode ser comprado neste momento. "
+            "Volta atrás e tenta outra vez mais tarde.")
+        try:
+            return self._render(
+                "carddecks_marketplace.buy_credits_error_page", {
+                    "deck_id": deck_id, "is_en": is_en, "error": text})
+        except Exception:
+            _logger.exception("Buy-credits error page failed")
+            return request.make_response(
+                text, headers=[("Content-Type", "text/plain; charset=utf-8")])
 
     # ------------------------------------------------------------------
     # Buy with credits: confirmation page + confirm
@@ -54,24 +74,25 @@ class MarketplaceCreditsController(http.Controller):
     @http.route("/deck/<int:deck_id>/buy-credits", type="http",
                 auth="public", website=True)
     def buy_credits_page(self, deck_id, **kwargs):
-        deck = request.env["carddecks.deck"].sudo().browse(deck_id)
-        if not deck.exists() or not deck.marketplace_credits_available:
-            return request.redirect("/deck/%d" % deck_id)
-        user = request.env.user
-        if user._is_public():
-            return request.redirect(
-                "/web/login?redirect=/deck/%d/buy-credits" % deck_id)
-        if deck.creator_user_id.id == user.id or \
-                user.has_group("base.group_system") or \
-                deck.marketplace_user_owns(user):
-            # Creator/admin already has access; never sell them the deck.
-            return request.redirect("/deck/%d/play" % deck_id)
+        # Whole flow guarded: a free user with no credit account /
+        # subscription must get the friendly page, never a 500.
         try:
+            deck = request.env["carddecks.deck"].sudo().browse(deck_id)
+            if not deck.exists() or not deck.marketplace_credits_available:
+                return request.redirect("/deck/%d" % deck_id)
+            user = request.env.user
+            if user._is_public():
+                return request.redirect(
+                    "/web/login?redirect=/deck/%d/buy-credits" % deck_id)
+            if deck.creator_user_id.id == user.id or \
+                    user.has_group("base.group_system") or \
+                    deck.marketplace_user_owns(user):
+                return request.redirect("/deck/%d/play" % deck_id)
             return self._render_buy_page(deck)
         except Exception:
             _logger.exception(
                 "Buy-credits page failed for deck %s user %s",
-                deck_id, user.id)
+                deck_id, request.env.user.id)
             return self._friendly_error(deck_id)
 
     def _render_buy_page(self, deck, error=""):
@@ -80,7 +101,7 @@ class MarketplaceCreditsController(http.Controller):
         balance = self._balance(user)
         split = request.env["carddecks_marketplace.purchase"].sudo() \
             .credits_split(price)
-        return request.render("carddecks_marketplace.buy_credits_page", {
+        return self._render("carddecks_marketplace.buy_credits_page", {
             "deck": deck,
             "user": user,
             "price": price,
@@ -93,6 +114,7 @@ class MarketplaceCreditsController(http.Controller):
             "missing": max(price - balance, 0),
             "sellable": bool(price > 0 and deck.creator_user_id
                              and deck.marketplace_credits_sellable()),
+            "is_premium": self._plan_type(user) == "premium",
             "error": error,
             "is_en": self._is_en(),
         })

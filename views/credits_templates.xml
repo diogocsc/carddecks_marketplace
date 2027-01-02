@@ -706,7 +706,8 @@
 
         <!-- Invite friends button next to Create decks in the /decks banner -->
         <template id="deck_list_invite_friends" inherit_id="subscription_plans.deck_list_page" priority="35">
-            <xpath expr="//div[contains(@class,'justify-content-md-end') and contains(@class,'gap-2')]" position="inside">
+            <!-- flex-wrap distinguishes logged-in action row from guest row (first justify/gap div) -->
+            <xpath expr="//div[contains(@class,'justify-content-md-end') and contains(@class,'gap-2') and contains(@class,'flex-wrap')]" position="inside">
                 <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                 <a t-if="not user._is_public()" href="/credits#gift-credits" class="btn btn-outline-light">
                     <i class="fa fa-user-plus me-1"></i>

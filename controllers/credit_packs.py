@@ -6,10 +6,13 @@ Moved from carddecks_ai in 16.0.1.23.0. Canonical routes are
 success URLs and bookmarks).
 """
 import logging
+import re
 from urllib.parse import quote, urlparse
 
 from odoo import http
 from odoo.http import request
+from odoo.exceptions import UserError
+from odoo.tools import email_normalize
 
 _logger = logging.getLogger(__name__)
 
@@ -61,16 +64,29 @@ class CreditPacksController(http.Controller):
             next_url = self._safe_next(request.session.get('credits_next'))
         return pack, next_url
 
-    @http.route(['/credits', '/ai/credits'], type='http', auth='public', website=True)
-    def credits_page(self, **kwargs):
-        pack, next_url = self._credits_context(
-            kwargs.get('pack', ''), kwargs.get('next', ''))
+    def _is_en(self):
+        lang = getattr(request, 'lang', None)
+        code = getattr(lang, 'code', None) \
+            or (lang if isinstance(lang, str) else None) \
+            or request.httprequest.cookies.get('frontend_lang') \
+            or request.env.context.get('lang') or ''
+        return isinstance(code, str) and code.startswith('en')
+
+    def _render_credits_page(self, pack='', next_url='', message='',
+                             error='', gift_form=None):
+        pack, next_url = self._credits_context(pack, next_url)
         is_visitor = request.env.user._is_public()
         balance = 0
+        gifts_sent = gifts_received = []
         if not is_visitor:
             account = request.env['carddecks.ai.credit.account'].get_or_create(
                 request.env.user)
             balance = account.balance
+            Gift = request.env['carddecks_marketplace.credit.gift'].sudo()
+            gifts_sent = Gift.search(
+                [('sender_user_id', '=', request.env.user.id)], limit=20)
+            gifts_received = Gift.search(
+                [('claimed_by', '=', request.env.user.id)], limit=20)
         redirect_url = '/credits'
         params = []
         if pack:
@@ -79,13 +95,144 @@ class CreditPacksController(http.Controller):
             params.append('next=' + quote(next_url, safe='/'))
         if params:
             redirect_url += '?' + '&'.join(params)
-        return request.render('carddecks_marketplace.credits_page', {
-            'balance': balance, 'message': '',
+        response = request.render('carddecks_marketplace.credits_page', {
+            'balance': balance, 'message': message, 'error': error,
             'is_visitor': is_visitor, 'selected_pack': pack,
             'next_url': next_url, 'redirect_url': redirect_url,
+            'gifts_sent': gifts_sent, 'gifts_received': gifts_received,
+            'gift_form': gift_form or {},
             'recaptcha_site_key': request.env['ir.config_parameter'].sudo().get_param('subscription_plans.recaptcha_v2_site_key') or '',
         })
+        response.render()
+        return response
 
+    @http.route(['/credits', '/ai/credits'], type='http', auth='public', website=True)
+    def credits_page(self, **kwargs):
+        return self._render_credits_page(
+            kwargs.get('pack', ''), kwargs.get('next', ''),
+            message=kwargs.get('gift_msg', ''),
+            error=kwargs.get('gift_error', ''))
+
+    # ------------------------------------------------------------------
+    # Gift credits by email
+    # ------------------------------------------------------------------
+    @http.route('/credits/gift', type='http', auth='user', website=True,
+                methods=['POST'], csrf=True)
+    def gift_credits(self, **post):
+        is_en = self._is_en()
+        raw = post.get('recipient_emails') or ''
+        emails = [e for e in re.split(r'[,;\s]+', raw.strip()) if e]
+        gift_form = {
+            'recipient_emails': raw,
+            'amount': post.get('amount') or '',
+            'message': post.get('message') or '',
+        }
+        base = public_base_url(
+            request.httprequest.scheme, request.httprequest.host,
+            request.httprequest.headers.get('X-Forwarded-Proto', ''))
+        try:
+            with request.env.cr.savepoint():
+                result = request.env[
+                    'carddecks_marketplace.credit.gift'].create_gifts(
+                        request.env.user, emails, post.get('amount'),
+                        message=post.get('message') or '',
+                        is_en=is_en, base_url=base)
+        except UserError as e:
+            return self._render_credits_page(
+                error=str(e), gift_form=gift_form)
+        except Exception:
+            _logger.exception('Gift credits failed for user %s',
+                              request.env.user.id)
+            return self._render_credits_page(
+                error=('Something went wrong sending the gift. '
+                       'No credits were taken; please try again.'
+                       if is_en else
+                       'Algo correu mal ao enviar a oferta. '
+                       'Nenhum crédito foi retirado; tenta outra vez.'),
+                gift_form=gift_form)
+        amount = result[0][0].amount
+        if is_en:
+            message = ('Gift sent: %d credits to each of %s. They get '
+                       'an email explaining how to claim; unclaimed '
+                       'gifts return to you after 30 days.' % (
+                           amount,
+                           ', '.join(g.recipient_email
+                                     for g, _t in result)))
+        else:
+            message = ('Oferta enviada: %d créditos para cada um de '
+                       '%s. Recebem um email a explicar como receber; '
+                       'ofertas não recebidas voltam para ti ao fim '
+                       'de 30 dias.' % (
+                           amount,
+                           ', '.join(g.recipient_email
+                                     for g, _t in result)))
+        return self._render_credits_page(message=message)
+
+    @http.route('/credits/gift/<int:gift_id>/cancel', type='http',
+                auth='user', website=True, methods=['POST'], csrf=True)
+    def gift_cancel(self, gift_id, **post):
+        is_en = self._is_en()
+        gift = request.env['carddecks_marketplace.credit.gift'].sudo(
+        ).browse(gift_id)
+        if not gift.exists() or \
+                gift.sender_user_id.id != request.env.user.id:
+            return request.redirect('/credits#gift-credits')
+        with request.env.cr.savepoint():
+            cancelled = gift.cancel_and_refund()
+        if cancelled:
+            message = ('Gift cancelled: %d credits returned to your '
+                       'balance.' % gift.amount if is_en else
+                       'Oferta cancelada: %d créditos voltaram ao teu '
+                       'saldo.' % gift.amount)
+            return self._render_credits_page(message=message)
+        return self._render_credits_page(error=(
+            'That gift can no longer be cancelled.' if is_en else
+            'Essa oferta já não pode ser cancelada.'))
+
+    @http.route('/credits/gift/<string:token>', type='http',
+                auth='public', website=True)
+    def gift_claim_page(self, token, **kwargs):
+        return self._render_gift_claim(token)
+
+    @http.route('/credits/gift/<string:token>/claim', type='http',
+                auth='user', website=True, methods=['POST'], csrf=True)
+    def gift_claim(self, token, **post):
+        gift = request.env['carddecks_marketplace.credit.gift'].sudo(
+        ).find_by_token(token)
+        user = request.env.user
+        if gift and gift.state == 'pending' and \
+                email_normalize(user.email or '') == gift.recipient_email:
+            with request.env.cr.savepoint():
+                gift.claim(user)
+        return self._render_gift_claim(token)
+
+    def _render_gift_claim(self, token, error=''):
+        is_en = self._is_en()
+        gift = request.env['carddecks_marketplace.credit.gift'].sudo(
+        ).find_by_token(token)
+        user = request.env.user
+        is_visitor = user._is_public()
+        email_matches = bool(
+            gift and not is_visitor
+            and email_normalize(user.email or '') == gift.recipient_email)
+        balance = None
+        if gift and gift.state == 'claimed' and email_matches:
+            balance = user.marketplace_credit_balance()
+        response = request.render(
+            'carddecks_marketplace.gift_claim_page', {
+                'gift': gift,
+                'token': token,
+                'is_en': is_en,
+                'is_visitor': is_visitor,
+                'email_matches': email_matches,
+                'user_email': '' if is_visitor else (user.email or ''),
+                'balance': balance,
+                'error': error,
+                'redirect_url': '/credits/gift/' + quote(token, safe=''),
+                'recaptcha_site_key': request.env['ir.config_parameter'].sudo().get_param('subscription_plans.recaptcha_v2_site_key') or '',
+            })
+        response.render()
+        return response
 
     @http.route(['/credits/buy/<string:pack>', '/ai/credits/buy/<string:pack>'], type='http', auth='public',
                 website=True, methods=['POST'], csrf=True)

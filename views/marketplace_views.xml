@@ -156,5 +156,89 @@
                   parent="menu_marketplace_root"
                   action="action_ai_credit_account" sequence="40"
                   groups="base.group_system"/>
+        <!-- Admin: credit gifts -->
+        <record id="view_credit_gift_tree" model="ir.ui.view">
+            <field name="name">carddecks_marketplace.credit.gift.tree</field>
+            <field name="model">carddecks_marketplace.credit.gift</field>
+            <field name="arch" type="xml">
+                <tree string="Credit Gifts">
+                    <field name="create_date"/>
+                    <field name="sender_user_id"/>
+                    <field name="recipient_email"/>
+                    <field name="amount"/>
+                    <field name="state"/>
+                    <field name="expires_at"/>
+                    <field name="claimed_by"/>
+                    <field name="claimed_at"/>
+                </tree>
+            </field>
+        </record>
+        <record id="view_credit_gift_form" model="ir.ui.view">
+            <field name="name">carddecks_marketplace.credit.gift.form</field>
+            <field name="model">carddecks_marketplace.credit.gift</field>
+            <field name="arch" type="xml">
+                <form string="Credit Gift">
+                    <header>
+                        <button name="action_cancel_and_refund" type="object"
+                                string="Cancel and refund sender"
+                                class="btn-primary"
+                                attrs="{'invisible': [('state', '!=', 'pending')]}"
+                                confirm="Cancel this gift and return the credits to the sender?"/>
+                        <field name="state" widget="statusbar"
+                               statusbar_visible="pending,claimed,expired,cancelled"/>
+                    </header>
+                    <sheet>
+                        <group>
+                            <group>
+                                <field name="sender_user_id"/>
+                                <field name="recipient_email"/>
+                                <field name="amount"/>
+                                <field name="lang"/>
+                            </group>
+                            <group>
+                                <field name="expires_at"/>
+                                <field name="claimed_by"/>
+                                <field name="claimed_at"/>
+                                <field name="refunded_at"/>
+                            </group>
+                        </group>
+                        <group string="Personal Message">
+                            <field name="message" nolabel="1"/>
+                        </group>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+        <record id="view_credit_gift_search" model="ir.ui.view">
+            <field name="name">carddecks_marketplace.credit.gift.search</field>
+            <field name="model">carddecks_marketplace.credit.gift</field>
+            <field name="arch" type="xml">
+                <search string="Credit Gifts">
+                    <field name="sender_user_id"/>
+                    <field name="recipient_email"/>
+                    <field name="claimed_by"/>
+                    <filter name="pending" string="Pending"
+                            domain="[('state','=','pending')]"/>
+                    <filter name="claimed" string="Claimed"
+                            domain="[('state','=','claimed')]"/>
+                    <group expand="0" string="Group By">
+                        <filter name="group_state" string="State"
+                                context="{'group_by':'state'}"/>
+                        <filter name="group_sender" string="Sender"
+                                context="{'group_by':'sender_user_id'}"/>
+                    </group>
+                </search>
+            </field>
+        </record>
+        <record id="action_credit_gifts" model="ir.actions.act_window">
+            <field name="name">Credit Gifts</field>
+            <field name="res_model">carddecks_marketplace.credit.gift</field>
+            <field name="view_mode">tree,form</field>
+            <field name="search_view_id" ref="view_credit_gift_search"/>
+        </record>
+        <menuitem id="menu_credit_gifts" name="Credit Gifts"
+                  parent="menu_marketplace_root"
+                  action="action_credit_gifts" sequence="50"
+                  groups="base.group_system"/>
     </data>
 </odoo>

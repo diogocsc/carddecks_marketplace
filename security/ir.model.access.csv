@@ -13,3 +13,6 @@ access_ai_credit_account_user,ai credit account user,model_carddecks_ai_credit_a
 access_ai_credit_move_user,ai credit move user,model_carddecks_ai_credit_move,base.group_user,1,0,0,0
 access_ai_credit_account_admin,ai credit account admin,model_carddecks_ai_credit_account,base.group_system,1,1,1,1
 access_ai_credit_move_admin,ai credit move admin,model_carddecks_ai_credit_move,base.group_system,1,1,1,1
+access_credit_gift_user,credit gift user,model_carddecks_marketplace_credit_gift,base.group_user,1,0,0,0
+access_credit_gift_portal,credit gift portal,model_carddecks_marketplace_credit_gift,base.group_portal,1,0,0,0
+access_credit_gift_admin,credit gift admin,model_carddecks_marketplace_credit_gift,base.group_system,1,1,1,1

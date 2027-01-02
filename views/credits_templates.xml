@@ -185,8 +185,7 @@
                             <div class="card-body">
                                 <h4 class="mb-1" t-esc="deck.name"/>
                                 <p class="text-muted" t-esc="deck.description"/>
-                                <div t-if="error" class="alert alert-danger" t-esc="error"/>
-                                <ul class="list-unstyled">
+                                            <ul class="list-unstyled">
                                     <li>
                                         <t t-if="is_en">Price:</t><t t-else="">Preço:</t>
                                         <strong t-esc="'%s %s' % (price, 'credits' if is_en else 'créditos')"/>
@@ -592,6 +591,244 @@
                             <t t-if="is_en">Back to credits</t>
                             <t t-else="">Voltar aos créditos</t>
                         </a>
+                    </div>
+                </div>
+            </t>
+        </template>
+        <!-- Gift credits box on /credits, below premium exchange -->
+        <template id="credits_page_gift" inherit_id="carddecks_marketplace.credits_page" priority="35">
+            <xpath expr="//div[form[@action='/marketplace/premium/exchange']]" position="after">
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                <div t-if="not is_visitor" id="gift-credits" class="card p-3 mt-4" style="height:auto;min-height:0">
+                    <h2 class="h5">
+                        <i class="fa fa-gift me-1"></i>
+                        <t t-if="is_en">Gift credits to friends</t>
+                        <t t-else="">Oferecer créditos a amigos</t>
+                    </h2>
+                    <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                    <p class="small text-muted">
+                        <t t-if="is_en">Invite friends: each person gets an email explaining how to claim the credits (sign in or create a free account with that email, then press claim). The credits leave your balance now; if a gift is not claimed within 30 days, or you cancel it below, they return to you. Your balance: <strong t-esc="'%s credits' % balance"/>.</t>
+                        <t t-else="">Convida amigos: cada pessoa recebe um email a explicar como receber os créditos (entrar ou criar conta gratuita com esse email e carregar em receber). Os créditos saem já do teu saldo; se uma oferta não for recebida em 30 dias, ou a cancelares abaixo, voltam para ti. O teu saldo: <strong t-esc="'%s créditos' % balance"/>.</t>
+                    </p>
+                    <form method="post" action="/credits/gift">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div class="mb-3">
+                            <label class="form-label" for="gift_recipient_emails">
+                                <t t-if="is_en">Recipient email(s)</t>
+                                <t t-else="">Email(s) de quem recebe</t>
+                            </label>
+                            <input id="gift_recipient_emails" name="recipient_emails" type="text" required="required"
+                                   class="form-control" autocomplete="off"
+                                   t-att-value="gift_form.get('recipient_emails') or ''"
+                                   t-att-placeholder="'friend@example.com, other@example.com' if is_en else 'amigo@exemplo.com, outro@exemplo.com'"/>
+                            <div class="form-text">
+                                <t t-if="is_en">One or more emails, separated by commas (max 10 people).</t>
+                                <t t-else="">Um ou mais emails, separados por vírgulas (máximo 10 pessoas).</t>
+                            </div>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label" for="gift_amount">
+                                    <t t-if="is_en">Credits each</t>
+                                    <t t-else="">Créditos para cada um</t>
+                                </label>
+                                <input id="gift_amount" name="amount" type="number" min="1" step="1" required="required"
+                                       class="form-control" t-att-value="gift_form.get('amount') or ''"/>
+                            </div>
+                            <div class="col-md-8 mb-3">
+                                <label class="form-label" for="gift_message">
+                                    <t t-if="is_en">Personal message (optional)</t>
+                                    <t t-else="">Mensagem pessoal (opcional)</t>
+                                </label>
+                                <textarea id="gift_message" name="message" rows="2" maxlength="500"
+                                          class="form-control"><t t-esc="gift_form.get('message') or ''"/></textarea>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-dark">
+                            <i class="fa fa-gift me-1"></i>
+                            <t t-if="is_en">Send gift</t>
+                            <t t-else="">Enviar oferta</t>
+                        </button>
+                    </form>
+                    <t t-if="gifts_sent">
+                        <h3 class="h6 mt-4">
+                            <t t-if="is_en">Gifts you sent</t>
+                            <t t-else="">Ofertas que enviaste</t>
+                        </h3>
+                        <ul class="list-unstyled small mb-0">
+                            <t t-foreach="gifts_sent" t-as="gift">
+                                <li class="d-flex justify-content-between align-items-center border-top py-2">
+                                    <span>
+                                        <strong t-esc="'%s %s' % (gift.amount, 'credits' if is_en else 'créditos')"/>
+                                        <t t-if="is_en">to</t><t t-else="">para</t>
+                                        <span t-esc="gift.recipient_email"/>
+                                        <span class="badge bg-secondary ms-1">
+                                            <t t-if="gift.state == 'pending'"><t t-if="is_en">Pending</t><t t-else="">Pendente</t></t>
+                                            <t t-elif="gift.state == 'claimed'"><t t-if="is_en">Claimed</t><t t-else="">Recebida</t></t>
+                                            <t t-elif="gift.state == 'expired'"><t t-if="is_en">Expired, refunded</t><t t-else="">Expirou, devolvida</t></t>
+                                            <t t-else=""><t t-if="is_en">Cancelled, refunded</t><t t-else="">Cancelada, devolvida</t></t>
+                                        </span>
+                                        <span t-if="gift.state == 'pending'" class="text-muted">
+                                            <t t-if="is_en">until</t><t t-else="">até</t>
+                                            <span t-esc="gift.expires_at.strftime('%d/%m/%Y') if gift.expires_at else ''"/>
+                                        </span>
+                                    </span>
+                                    <form t-if="gift.state == 'pending'" method="post"
+                                          t-att-action="'/credits/gift/%s/cancel' % gift.id" class="mb-0">
+                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                            <t t-if="is_en">Cancel and refund</t>
+                                            <t t-else="">Cancelar e devolver</t>
+                                        </button>
+                                    </form>
+                                </li>
+                            </t>
+                        </ul>
+                    </t>
+                    <t t-if="gifts_received">
+                        <h3 class="h6 mt-4">
+                            <t t-if="is_en">Gifts you received</t>
+                            <t t-else="">Ofertas que recebeste</t>
+                        </h3>
+                        <ul class="list-unstyled small mb-0">
+                            <t t-foreach="gifts_received" t-as="gift">
+                                <li class="border-top py-2">
+                                    <strong t-esc="'%s %s' % (gift.amount, 'credits' if is_en else 'créditos')"/>
+                                    <t t-if="is_en">from</t><t t-else="">de</t>
+                                    <span t-esc="gift.sender_user_id.name"/>
+                                </li>
+                            </t>
+                        </ul>
+                    </t>
+                </div>
+            </xpath>
+        </template>
+
+        <!-- Invite friends button next to Create decks in the /decks banner -->
+        <template id="deck_list_invite_friends" inherit_id="subscription_plans.deck_list_page" priority="35">
+            <xpath expr="//div[contains(@class,'justify-content-md-end') and contains(@class,'gap-2')]" position="inside">
+                <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                <a t-if="not user._is_public()" href="/credits#gift-credits" class="btn btn-outline-light">
+                    <i class="fa fa-user-plus me-1"></i>
+                    <t t-if="is_en">Invite friends</t>
+                    <t t-else="">Convidar amigos</t>
+                </a>
+            </xpath>
+        </template>
+
+        <!-- Claim page from the recipient email link -->
+        <template id="gift_claim_page" name="Claim Gift Credits">
+            <t t-call="website.layout">
+                <div id="wrap">
+                    <div class="container my-5" style="max-width:640px">
+                        <h1>
+                            <i class="fa fa-gift me-1"></i>
+                            <t t-if="is_en">Gift credits</t>
+                            <t t-else="">Créditos oferecidos</t>
+                        </h1>
+                        <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                        <t t-if="not gift">
+                            <div class="alert alert-warning">
+                                <t t-if="is_en">This gift link is not valid. Check the link in the email, or ask the sender to send a new gift.</t>
+                                <t t-else="">Este link de oferta não é válido. Confirma o link do email, ou pede a quem enviou uma nova oferta.</t>
+                            </div>
+                        </t>
+                        <t t-elif="gift.state == 'claimed'">
+                            <div class="alert alert-success">
+                                <t t-if="email_matches">
+                                    <t t-if="is_en">These <strong t-esc="'%s credits' % gift.amount"/> are already in your balance (<strong t-esc="'%s credits' % balance"/>). Enjoy!</t>
+                                    <t t-else="">Estes <strong t-esc="'%s créditos' % gift.amount"/> já estão no teu saldo (<strong t-esc="'%s créditos' % balance"/>). Bom proveito!</t>
+                                </t>
+                                <t t-else="">
+                                    <t t-if="is_en">This gift has already been claimed.</t>
+                                    <t t-else="">Esta oferta já foi recebida.</t>
+                                </t>
+                            </div>
+                            <a href="/decks" class="btn btn-primary">
+                                <t t-if="is_en">Browse decks</t>
+                                <t t-else="">Ver baralhos</t>
+                            </a>
+                        </t>
+                        <t t-elif="gift.state != 'pending'">
+                            <div class="alert alert-warning">
+                                <t t-if="is_en">This gift is no longer available (it expired or was cancelled, and the credits returned to the sender). Ask the sender to send a new one.</t>
+                                <t t-else="">Esta oferta já não está disponível (expirou ou foi cancelada, e os créditos voltaram para quem enviou). Pede uma nova oferta.</t>
+                            </div>
+                        </t>
+                        <t t-else="">
+                            <p>
+                                <t t-if="is_en"><strong t-esc="gift.sender_user_id.name"/> gifted you <strong t-esc="'%s credits' % gift.amount"/> on Relational Games. Credits buy card decks in the marketplace, generate decks and images with AI, and can be exchanged for premium.</t>
+                                <t t-else=""><strong t-esc="gift.sender_user_id.name"/> ofereceu-te <strong t-esc="'%s créditos' % gift.amount"/> no Relational Games. Os créditos compram baralhos no marketplace, geram baralhos e imagens com IA e podem ser trocados por premium.</t>
+                            </p>
+                            <blockquote t-if="gift.message" class="border-start border-3 ps-3 text-muted" t-esc="gift.message"/>
+                            <p class="small text-muted">
+                                <t t-if="is_en">Valid until <span t-esc="gift.expires_at.strftime('%d/%m/%Y') if gift.expires_at else ''"/>. The credits can only be claimed by the email they were sent to: <strong t-esc="gift.recipient_email"/>.</t>
+                                <t t-else="">Válido até <span t-esc="gift.expires_at.strftime('%d/%m/%Y') if gift.expires_at else ''"/>. Os créditos só podem ser recebidos pelo email para onde foram enviados: <strong t-esc="gift.recipient_email"/>.</t>
+                            </p>
+                            <t t-if="email_matches">
+                                <form method="post" t-att-action="'/credits/gift/%s/claim' % token">
+                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                    <button type="submit" class="btn btn-success btn-lg">
+                                        <i class="fa fa-gift me-1"></i>
+                                        <t t-if="is_en">Claim my credits</t>
+                                        <t t-else="">Receber os meus créditos</t>
+                                    </button>
+                                </form>
+                            </t>
+                            <t t-elif="not is_visitor">
+                                <div class="alert alert-warning">
+                                    <t t-if="is_en">You are signed in as <strong t-esc="user_email"/>, but this gift was sent to <strong t-esc="gift.recipient_email"/>. Sign out and sign in (or create an account) with that email to claim it.</t>
+                                    <t t-else="">Estás com sessão iniciada como <strong t-esc="user_email"/>, mas esta oferta foi enviada para <strong t-esc="gift.recipient_email"/>. Termina a sessão e entra (ou cria conta) com esse email para a receber.</t>
+                                </div>
+                                <a t-att-href="'/web/session/logout?redirect=' + redirect_url" class="btn btn-outline-primary">
+                                    <t t-if="is_en">Sign out</t>
+                                    <t t-else="">Terminar sessão</t>
+                                </a>
+                            </t>
+                            <t t-else="">
+                                <h2 class="h5 mt-4">
+                                    <t t-if="is_en">Create your free account to claim</t>
+                                    <t t-else="">Cria a tua conta gratuita para receber</t>
+                                </h2>
+                                <p class="small text-muted">
+                                    <t t-if="is_en">Use the email the gift was sent to: <strong t-esc="gift.recipient_email"/>.</t>
+                                    <t t-else="">Usa o email para onde a oferta foi enviada: <strong t-esc="gift.recipient_email"/>.</t>
+                                </p>
+                                <form method="post" action="/web/signup" class="oe_signup_form">
+                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                    <input type="hidden" name="redirect" t-att-value="redirect_url"/>
+                                    <div class="mb-3"><label class="form-label" for="gift_signup_name"><t t-if="is_en">Name</t><t t-else="">Nome</t></label>
+                                    <input id="gift_signup_name" name="name" required="required" class="form-control" autocomplete="name"/></div>
+                                    <div class="mb-3"><label class="form-label" for="gift_signup_login">Email</label>
+                                    <input id="gift_signup_login" name="login" type="email" required="required" class="form-control" autocomplete="email" t-att-value="gift.recipient_email"/></div>
+                                    <div class="mb-3"><label class="form-label" for="gift_signup_password"><t t-if="is_en">Password</t><t t-else="">Palavra-passe</t></label>
+                                    <input id="gift_signup_password" name="password" type="password" required="required" class="form-control" autocomplete="new-password"/></div>
+                                    <div class="mb-3"><label class="form-label" for="gift_signup_confirm"><t t-if="is_en">Confirm password</t><t t-else="">Confirmar palavra-passe</t></label>
+                                    <input id="gift_signup_confirm" name="confirm_password" type="password" required="required" class="form-control" autocomplete="new-password"/></div>
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" id="gift_rgpd_accept" name="rgpd_accept" value="1" required="required"/>
+                                        <label class="form-check-label" for="gift_rgpd_accept">
+                                            <t t-if="is_en">I accept the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</t>
+                                            <t t-else="">Aceito os <a href="/terms" target="_blank">Termos</a> e a <a href="/privacy" target="_blank">Política de Privacidade</a>.</t>
+                                        </label>
+                                    </div>
+                                    <div t-if="recaptcha_site_key" class="g-recaptcha mb-3" t-att-data-sitekey="recaptcha_site_key"/>
+                                    <script t-if="recaptcha_site_key" src="https://www.google.com/recaptcha/api.js" async="async" defer="defer"/>
+                                    <button type="submit" class="btn btn-primary"><t t-if="is_en">Create account and continue</t><t t-else="">Criar conta e continuar</t></button>
+                                </form>
+                                <hr/>
+                                <h3 class="h5"><t t-if="is_en">Already have an account?</t><t t-else="">Já tens conta?</t></h3>
+                                <form method="post" action="/web/login">
+                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                    <input type="hidden" name="redirect" t-att-value="redirect_url"/>
+                                    <div class="mb-3"><label class="form-label" for="gift_login_login">Email</label>
+                                    <input id="gift_login_login" name="login" type="email" required="required" class="form-control" autocomplete="email" t-att-value="gift.recipient_email"/></div>
+                                    <div class="mb-3"><label class="form-label" for="gift_login_password"><t t-if="is_en">Password</t><t t-else="">Palavra-passe</t></label>
+                                    <input id="gift_login_password" name="password" type="password" required="required" class="form-control" autocomplete="current-password"/></div>
+                                    <button type="submit" class="btn btn-outline-primary"><t t-if="is_en">Sign in and continue</t><t t-else="">Entrar e continuar</t></button>
+                                </form>
+                            </t>
+                        </t>
                     </div>
                 </div>
             </t>

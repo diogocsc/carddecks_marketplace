@@ -13,6 +13,7 @@
                     <strong t-esc="'%s %s' % (balance, 'credits' if is_en else 'créditos')"/>
                 </p>
                 <div t-if="message" class="alert alert-success" t-esc="message"/>
+                <div t-if="error" class="alert alert-danger" t-esc="error"/>
                 <p class="text-muted">
                     <t t-if="is_en">Premium includes 1,000 credits/month, topped up at the start of each month. Credits also buy decks in the marketplace and can be exchanged for premium below.</t>
                     <t t-else="">O premium inclui 1000 créditos/mês, repostos no início de cada mês. Os créditos também compram baralhos no marketplace e podem ser trocados por premium abaixo.</t>
